@@ -54,12 +54,13 @@ Rig: Ryzen 7 7800X3D, Radeon RX 7800 XT 16 GB, 32 GB DDR5-6000, Windows 11 25H2 
 
 ## Install
 
-1. Download **Nanonium-1.0.zip** from [Releases](https://github.com/vidy2701/Nanonium/releases) and check it against `SHA256SUMS.txt` if you like (`certutil -hashfile Nanonium-1.0.zip SHA256` in a command prompt).
-2. Unzip it anywhere, keeping the folders as they are.
-3. Open **Nanonium Launcher.exe** and press **PLAY**. The first time, it asks for your game folder (the one with `game_scarlett_master.exe`). Press PLAY again.
-4. The first start builds your shader cache, which takes a few minutes. After that it starts quickly.
+1. **Download** `Nanonium-1.0.zip` from [Releases](https://github.com/vidy2701/Nanonium/releases).
+2. **Unzip it** anywhere you like (right-click → Extract All), keeping the folders as they are.
+3. **Open `Nanonium Launcher.exe`.** Windows may say "Windows protected your PC", because the exe isn't code-signed. Click **More info → Run anyway**.
+4. **Press PLAY.** The first time, a window asks where your game is. Open your game folder (the one with `game_scarlett_master.exe`) in File Explorer, click the address bar, copy the path, paste it into the window and press Enter.
+5. **Press PLAY again.** The first start builds your shader cache, which takes a few minutes. After that it starts quickly.
 
-Everything in the zip is built from this repo's `v1.0.0` tag, plus the third-party runtime files listed in `THIRD-PARTY-NOTICES.txt`. Your saves and settings live in `data\7952987A` inside the Nanonium folder, so back that up.
+Your saves and settings live in `data\7952987A` inside the Nanonium folder, so back that up. To check the download, run `certutil -hashfile Nanonium-1.0.zip SHA256` in a command prompt and compare it with `SHA256SUMS.txt`. Everything in the zip is built from the `v1.0.0` tag, plus the third-party runtime files listed in `THIRD-PARTY-NOTICES.txt`.
 
 Rather build it yourself? See [Build from source](#build-from-source).
 
