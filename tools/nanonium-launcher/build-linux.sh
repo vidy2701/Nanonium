@@ -5,7 +5,7 @@ set -e
 R="${NET48_REFS:-/tmp/refs/net48/build/.NETFramework/v4.8}"
 OUT="${1:-$(dirname "$0")/build}"
 mkdir -p "$OUT"
-mcs -langversion:5 -nostdlib -optimize+ -target:winexe -out:"$OUT/Nanonium Launcher.exe" \
+mcs -langversion:5 -nostdlib -optimize+ -target:winexe -win32icon:"$(dirname "$0")/nanonium.ico" -out:"$OUT/Nanonium Launcher.exe" \
   -r:"$R/mscorlib.dll" -r:"$R/System.dll" -r:"$R/System.Core.dll" -r:"$R/System.Xml.dll" \
   -r:"$R/PresentationFramework.dll" -r:"$R/PresentationCore.dll" -r:"$R/WindowsBase.dll" -r:"$R/System.Xaml.dll" \
   -r:"$R/System.IO.Compression.dll" -r:"$R/System.IO.Compression.FileSystem.dll" -nowarn:1701 \

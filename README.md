@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/nanonium/icon.png" alt="Nanonium" width="120">
+
 # NANONIUM
 
 ### Real frames. No frame generation. Built for Radeon.
