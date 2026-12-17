@@ -1,0 +1,180 @@
+<div align="center">
+
+# NANONIUM
+
+### Real frames. No frame generation. Built for Radeon.
+
+[![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
+![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)
+![Tuned on](https://img.shields.io/badge/tuned%20on-Radeon%20RX%207800%20XT-ED1C24)
+![Version](https://img.shields.io/badge/Nanonium-1.0-7B208F)
+![Frame gen](https://img.shields.io/badge/frame%20generation-none-2ea043)
+
+**45.9 fps at full Series X quality on an RX 7800 XT.**<br>
+**Frame-to-frame jitter cut by 69% when paced. 39 scripted runs on 1.0, zero crashes.**
+
+</div>
+
+---
+
+Nanonium is my Radeon build of [larp](https://github.com/larpcity/larp), the compatibility layer that runs an Xbox Series title natively on Windows from your own files.
+
+A lot of builds post big numbers with frame generation switched on. Nanonium doesn't. Every frame you see, your card rendered. I spent the time on the boring part: profiling where a Radeon actually loses time, changing one thing, measuring it three times, and throwing it out if it didn't hold up. Most ideas didn't. The ones that did are in here, and so is the list of the ones that didn't, so you don't waste a weekend on them.
+
+> [!IMPORTANT]
+> No game files, code or assets are included. You need your own legally obtained copy of the game. Nanonium is an independent project and has nothing to do with the game's developer or publisher, or with Microsoft.
+
+## The numbers
+
+<div align="center">
+
+| | Average fps | p99 frame | Frame-to-frame change |
+|---|:---:|:---:|:---:|
+| Base switches | 43.0 | 25.2 ms | 0.50 ms |
+| **Nanonium 1.0** | **45.9** | 25.0 ms | 1.44 ms |
+| **Nanonium 1.0, paced at 45** | 44.6 | **24.2 ms** | **0.45 ms** |
+
+<img src="docs/nanonium/fps.svg" alt="Average fps: base switches 43.0, Nanonium 1.0 45.9, paced 44.6" width="680">
+
+<img src="docs/nanonium/pacing.svg" alt="Median frame-to-frame change: base 0.50 ms, compute queue unpaced 1.44 ms, Nanonium paced 0.45 ms" width="680">
+
+</div>
+
+What that means in practice:
+
+- **+2.9 fps, every frame faster.** The compute queue takes about 1.4 ms off a frame whether the street is quiet or packed. It isn't a lucky average.
+- **Even frame delivery.** The paced build hands frames to the display at a steady rate. The median change from one frame to the next drops from 1.44 ms to 0.45 ms, and the worst 5% from 4.02 ms to 2.02 ms. That's the difference you feel on a camera pan.
+- **Slow frames get faster too.** p99 goes from 25.2 ms to 24.2 ms.
+- **The card is fully used.** 98% GPU load at a steady 2,550 MHz with 70 W of power headroom left. Nothing is waiting around.
+
+Rig: Ryzen 7 7800X3D, Radeon RX 7800 XT 16 GB, 32 GB DDR5-6000, Windows 11 25H2 (build 26200), Adrenalin 26.12.1, 1080p, Series X profile, every graphics setting at its Series X default, frame generation off.
+
+## What's inside
+
+**A real compute queue.** The game's compute work runs on its own D3D12 compute queue next to graphics, so the GPU overlaps the two instead of queueing compute behind everything else. Graphics-queue waits drop from 24 to 21 per frame. Fun fact: on Windows 23H2 this exact change was slower (36.8 vs 38.3 fps). On 25H2, GPU upload heaps remove the per-frame copy traffic, and it flips into the biggest single win in the build. If you ruled something out on older Windows, test it again.
+
+**Static frame pacing.** `LARP_FRAME_PACING=static` holds each frame at the flip wait so presents land at an even rate. When a frame runs late, the schedule restarts from it instead of rushing the next few frames out to catch up, so a hitch stays one hitch. Ported from larp-more-better 0.6.0, with unit tests.
+
+**Frame-ahead release.** The render thread used to wait at the end of every frame for the previous one to finish completely. Now it only waits until it's actually safe to carry on. A `verify` mode checks that point before it's ever trusted.
+
+**No background recompiles.** Windows' D3D12 runtime keeps recompiling shaders in the background for minutes after a load, on the same CPU cores the game needs. Nanonium switches that off for the session.
+
+**A barrier sanitiser.** Barriers recorded on a compute list get rewritten to what a compute queue accepts, instead of being dropped. Dropped barriers are how you get flicker and device removals.
+
+**Rendering fixes kept on.** The shadow comparison sampler fix, the 16-bit depth bias fix and the AMD constant-buffer sentinel. I checked them against screenshots with them off: same picture, 0 fps cost, and one fewer way for a Radeon to fault.
+
+**Proper measuring tools.** A scripted benchmark (`tools/nanonium/bench/bench.ps1`) that loads a save at a fixed spot, freezes the clock and weather, walks and turns the camera the same way every time, and records 35 seconds. `benchcompare.py` compares runs by p99, frame-to-frame change and milliseconds per frame at equal draw counts, so a busy scene is only ever compared with a busy scene.
+
+## What didn't work (so you can skip it)
+
+| Idea | Result on an RX 7800 XT |
+|---|---|
+| Holding back and merging graphics-queue signals | Works, no gain. The gaps are real dependencies, not overhead |
+| Wave32 compute or mesh shaders | 45.2 / 46.1 fps vs 45.9. Noise |
+| Copies on the graphics queue | 38.0 fps. A big loss |
+| Sending lists as they're prepared | No change |
+| VRAM overclock (+5%, fast timings) | No change |
+| Reflections / GI / RT shadows at low | +0.2 / +1.4 / +0.5 fps |
+| Series S mode | 48.0 fps. Only +2.4 |
+| Rewriting the heaviest shaders | Not worth it. About 1,400 pipelines a frame and the biggest is 3.6% of it |
+
+The last three rows tell the real story. On this card the frame is limited by the sheer amount of geometry and compute the game pushes, not by resolution or ray tracing. Dropping to Series S, which cuts resolution and settings hard, buys 2.4 fps. So I kept every setting at Series X and went after smoothness instead.
+
+## Quick start
+
+No exes live in the repo. Build from source (below), then:
+
+1. In a working larp 1.3.2 AMD install, back up `bin\larp.exe` and put the Nanonium build in its place.
+2. Set the switches below, or use the Nanonium launcher, which has them as tick boxes.
+3. Launch once and let the shader warm-up finish. The first start after a new exe rebuilds the shader translations.
+
+## Switches
+
+| Switch | Values | My setting | What it does |
+|---|---|---|---|
+| `LARP_ASYNC_COMPUTE` | `1` | on | The game's own async compute |
+| `LARP_COMPUTE_QUEUE` | `1` | on | That compute on a real D3D12 compute queue |
+| `LARP_FRAME_PACING` | `static`, `smooth` | `static` | Even frame delivery at the flip wait |
+| `LARP_FRAME_PACING_FPS` | 10 to 240 | `45` | The rate for `static` (else the game's cap) |
+| `LARP_FRAME_AHEAD` | `report`, `verify`, `1` | `1` | Releases the frame-end wait at the safe point |
+| `LARP_D3D12_BACKGROUND_OFF` | `1` | on | No background shader recompiles |
+| `LARP_HOLD_SIGNALS` | `1` | off | Experimental: held graphics signals, for anyone studying submission |
+
+`smooth` pacing follows your real frame time instead of a fixed rate. On a GPU-bound card it does nothing, because holding back a quick frame only shortens the gap after it. On a card with headroom it may suit you better. Every upstream switch is listed in [docs/environment-variables.md](docs/environment-variables.md).
+
+## The launcher
+
+`tools/nanonium-launcher` builds a small Windows launcher. It needs no install, just the .NET Framework that ships with Windows.
+
+- **Play** with profiles, the switches above as tick boxes, frame pacing (Off / 45 / 42 / 40) and Series X or S
+- **Display and Graphics**: every row of the game's settings file, grouped and searchable
+- **Benchmark**: the scripted run with your current setup, 1, 3 or 5 runs, results saved with the build
+- **Sessions**: the numbers of every play session started from it
+- **Tools**: shader cache status and pre-warm, save backups with one-click restore, and every build in `bin` with one click to switch between them
+
+## Build from source
+
+The Rust toolchain is pinned in [`rust-toolchain.toml`](rust-toolchain.toml).
+
+On Windows, with the Visual Studio 2022 C++ build tools and the Windows SDK:
+
+```powershell
+cargo build --release -p larp
+```
+
+I build on Linux and cross-compile. The scripts are in `tools/nanonium`:
+
+```bash
+bash tools/nanonium/setup.sh     # clang-18, lld, Rust + MSVC target, Windows SDK, DXC
+source tools/nanonium/xenv.sh    # cross-compile environment and build name
+cargo build --release -p larp --target x86_64-pc-windows-msvc
+```
+
+The launcher: `tools/nanonium-launcher/build.ps1` on Windows, or `build-linux.sh` with mono.
+
+## How I test
+
+- **One change at a time**, behind its own switch, off until it proves itself.
+- **3 scripted runs per setup**, same spot, same clock, same weather, same camera path.
+- **Compared at equal load.** Every 5-second window is bucketed by draws per frame, so a quiet moment never flatters a change.
+- **A control at both ends** of a long session, to catch drift. On the 1.0 pacing test the two controls landed 0.7 fps apart; everything I call a win clears that.
+- **Profiler captures in separate runs**, so the profiler never skews an fps number.
+- **If it costs fps, smoothness or stability, it goes.** Revert first, then think.
+
+Numbers are from one rig. Your card will land somewhere else, so run the benchmark in the launcher and trust your own results over mine.
+
+## What's next
+
+- A driving benchmark, for streaming and traversal hitches that a fixed spot can't show
+- Pacing rate per scene, if 45 doesn't hold in the heaviest streets
+- A packaged release with the launcher
+
+## Credits
+
+Nanonium is built on GPL-3.0-or-later work. Each port is credited in the code where it lands.
+
+The base layer:
+
+- [VIctory](https://github.com/Marvisak/VIctory) by Marvisak and contributors, the original compatibility layer
+- CNF's original `larp`
+- [LarpCity](https://github.com/larpcity/larp) and its maintainers and contributors
+- Sousa larp, the AMD-focused LarpCity line that Nanonium sits on
+
+Code I've ported in:
+
+- CNF-KittyGasm 2.1, the design for the compute barrier sanitiser
+- GimzzyLarp, frame-ahead release
+- DropItLikeItsHot 1.3 (after dsvk/bandaid and Darner), background processing off
+- [VODKA](https://github.com/skuza-oss/vodka) 0.5.1, the compute-queue design that Nanonium adapted and fixed
+- larp-amd 4.7.3, the AMD first-lane fix (it reaches Nanonium through the 1.3.2 base)
+- larpslop, fold-sends (in earlier private builds; upstream's coalesced sends do this now)
+- bandaid, libdeflate inflate (in earlier private builds)
+- larp-more-better 0.6.0, the static and smooth frame pacers
+
+I've also read through vodka-rdna, VODKA 0.6 and 0.7, larp-amd, GhostX, jaxe, Thanos larp and larp-refined. Their changelogs and numbers shaped what I tried next.
+
+Upstream's full contributor list is in [docs/upstream-README.md](docs/upstream-README.md).
+
+## License
+
+GNU General Public License v3.0 or later, same as everything Nanonium builds on. See [LICENSE](LICENSE). The source for every build is in this repo, and if you redistribute a Nanonium build, you have to make its source available under the same licence.

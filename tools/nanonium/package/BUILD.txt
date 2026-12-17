@@ -1,0 +1,21 @@
+Nanonium build notes
+====================
+7.0  (bin\larp-nanonium.exe, the one Play Nanonium.cmd starts)
+     Base: larp 1.3.2-rc.2 source + Nanonium changes, running on the rc.4 AMD package files.
+     Measured on RX 7800 XT, 1080p, FSR balanced, render scale 0.75, save start spot, 3 runs each:
+       stock rc.4         32.2 fps avg, p99 37.9 ms
+       Nanonium tuned     38.8 fps avg, p99 27.9 ms  (async on, wave64, copy queue off graphics)
+       4-minute stress    35.3 fps avg, VRAM flat at 8.65 GB, no leak
+     Diagnosis: GPU-bound at about 31 ms a frame. 6.2 ms of copies sat on the graphics queue (fixed);
+     no GPU upload heaps on Windows 11 23H2 (needs 24H2 or later plus Smart Access Memory).
+
+7.1  (bin\larp-nanonium-7.1.exe, test only, not the default yet)
+     Base moved to larp 1.3.2-rc.6 source + the same Nanonium changes (applied with no conflicts).
+     This is a big step on its own: rc.2 to rc.6 brings upstream rc.3 to rc.6 changes, including
+     three AMD fixes (LARP_AMD_CBV_SENTINEL, LARP_D16_BIAS, LARP_CMP_SAMPLER_FIX; each can be
+     turned off with =0 for A/B). Own shader cache (cache-7.1\) and replacement shaders
+     (bin\shader-replace-7.1\). Not benchmarked yet: tools\benchmark\Prewarm 7.1 cache.cmd,
+     then Compare 7.1 vs 7.0 - 3 runs each.cmd.
+
+Rules for every change: one change per build, a long drive watching VRAM, screenshot compare,
+keep the last good build, revert first if it is worse.

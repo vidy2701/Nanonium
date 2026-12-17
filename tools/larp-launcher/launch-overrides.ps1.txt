@@ -1,0 +1,12 @@
+# Larp Launcher: bin\overrides.ini (it writes the file) changes the switches above. NAME = value sets a switch,
+# NAME = (nothing after it) turns one of the above off. Without the file nothing changes.
+$overrides = Join-Path $bin 'overrides.ini'
+if (Test-Path -LiteralPath $overrides) {
+    foreach ($line in Get-Content -LiteralPath $overrides) {
+        if ($line -notmatch '^\s*(LARP_[A-Z0-9_]+)\s*=\s*(.*?)\s*$') { continue }
+        if ($Matches[2] -eq '') { Remove-Item -LiteralPath "env:$($Matches[1])" -ErrorAction SilentlyContinue }
+        else { Set-Item -LiteralPath "env:$($Matches[1])" -Value $Matches[2] }
+        Write-Host "overrides.ini: $($Matches[1]) = $($Matches[2])"
+    }
+}
+
