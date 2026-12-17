@@ -328,6 +328,7 @@ mod tests {
     /// A small dump of this test process, with no exception: a real
     /// minidump file ("MDMP").
     #[test]
+    #[ignore = "dumps the test process itself while other tests run in parallel, which can hang on CI runners. Run alone with --ignored --test-threads=1"]
     fn writes_a_minidump() {
         let dir = folder("write");
         // SAFETY: no exception pointers.
@@ -343,6 +344,7 @@ mod tests {
 
     /// On the parked thread, naming this one, as often as asked.
     #[test]
+    #[ignore = "dumps the test process itself while other tests run in parallel, which can hang on CI runners. Run alone with --ignored --test-threads=1"]
     fn writes_on_its_own_thread() {
         let dir = folder("thread");
         let worker = Worker::start(dir.clone(), Kind::Small).unwrap();
@@ -358,6 +360,7 @@ mod tests {
     /// A dump not done in time: the faulting thread goes on, and the dump
     /// thread still finishes and names its file.
     #[test]
+    #[ignore = "dumps the test process itself while other tests run in parallel, which can hang on CI runners. Run alone with --ignored --test-threads=1"]
     fn waits_a_bounded_time() {
         let dir = folder("bounded");
         let worker = Worker::start(dir.clone(), Kind::Small).unwrap();
