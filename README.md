@@ -38,6 +38,19 @@ Plenty of builds quote their numbers with frame generation on. Every number here
 
 The compute queue takes about 1.4 ms off every frame, quiet street or busy one. With pacing on, frames reach your screen at a steady rate: the median change from one frame to the next drops from 1.44 ms to 0.45 ms, the worst 5% from 4.02 ms to 2.02 ms, and the slowest 1% of frames get a millisecond quicker. You feel that most on camera pans. The card sits at 98% load at its full 2,550 MHz with power to spare, so this is close to what it can do at these settings.
 
+### In real play
+
+The numbers above come from a fixed spot. Here is an hour of normal play on the same PC with the build as I run it (paced at 45), from the game's own frame log and Adrenalin's sensor log. About 24 minutes of it was out in the world; the rest was menus and pauses, which I left out.
+
+| Scene (draws per frame) | Time | Average fps | p99 frame | Frame-to-frame change |
+|---|:---:|:---:|:---:|:---:|
+| Light (1,500 to 4,000) | 7.3 min | 45.5 | 23.1 ms | 0.16 ms |
+| Medium (4,000 to 6,000) | 6.2 min | 45.2 | 26.1 ms | 0.34 ms |
+| Busy (6,000 to 8,000) | 6.3 min | 44.4 | 26.8 ms | 0.73 ms |
+| Heaviest (8,000+) | 4.6 min | 42.0 | 29.4 ms | 1.41 ms |
+
+It holds 45 in most of the city, and 78% of the time overall. In the heaviest streets the card drops to about 42, below the pacing rate, so frames get less even there. That's exactly what the automatic pacing rate on the roadmap is for. Nine frames over 50 ms in 24 minutes, one over 100 ms (while the world was loading in), no errors. The card peaked at 81 °C hot spot and 209 W.
+
 Rig: Ryzen 7 7800X3D, Radeon RX 7800 XT 16 GB, 32 GB DDR5-6000, Windows 11 25H2 (build 26200), Adrenalin 26.12.1, 1080p, Series X profile, every graphics setting at its Series X default, frame generation off.
 
 ## Install
