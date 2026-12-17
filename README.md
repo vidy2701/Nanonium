@@ -94,7 +94,7 @@ The Xbox Series X and S run on AMD graphics, and Nanonium sits on the AMD-focuse
 | RX 6000 (RDNA 2) | Should run. Not tested by me yet |
 | NVIDIA / Intel | The layer runs, but nothing here was tuned for them |
 
-Use the Series X profile with 16 GB of VRAM; 8 to 12 GB cards are better off with Series S. Windows 11 24H2 or newer with Smart Access Memory (Resizable BAR) on matters more than you'd think: on 23H2 the same build ran about 3.5 fps slower, and the compute queue win only appears on 24H2+.
+Use the Series X profile with 16 GB of VRAM; 8 to 12 GB cards are better off with Series S. Windows 11 25H2 with Smart Access Memory (Resizable BAR) on matters more than you'd think: on 23H2 the same build ran about 3.5 fps slower, and the compute queue win only showed up after the move to 25H2.
 
 **Got a Radeon? Send your numbers.** Run the benchmark in the launcher (3 runs), then open an issue with your card, driver, Windows build and the result. Every card added to this table makes the build better for the next person.
 
