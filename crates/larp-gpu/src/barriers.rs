@@ -3107,7 +3107,7 @@ mod scoped_copy_tests {
         assert_eq!(CARD_COPY_SOURCE_DONE.sync, [CARD_COPY_SOURCE.sync[1], CARD_COPY_SOURCE.sync[0]]);
         assert_eq!(CARD_COPY_SOURCE_DONE.access, [CARD_COPY_SOURCE.access[1], CARD_COPY_SOURCE.access[0]]);
         // On a compute list the shading bit becomes compute shading, the rest kept.
-        let c = sanitize_compute_global(CARD_COPY_SOURCE);
+        let c = sanitize_compute_global(&CARD_COPY_SOURCE).expect("a card copy keeps a compute-side barrier");
         assert_ne!(c.sync[0] & SYNC_COMPUTE_SHADING, 0);
         assert_eq!(c.access, CARD_COPY_SOURCE.access);
     }
