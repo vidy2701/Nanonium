@@ -203,7 +203,8 @@ namespace Nanonium
             pace.HorizontalAlignment = HorizontalAlignment.Left;
             right.Children.Add(pace);
             var paceText = Ui.Text(state.Pacing == "Off" ? "Frames shown as soon as they are ready (uneven gaps)"
-                : "Frames held to an even " + state.Pacing + " fps. At 45: gaps vary a third as much, -0.4 fps", 12, Ui.Faint);
+                : state.Pacing == "Cap" ? "Even pacing at the game's frame-rate target. Pick a rate a little under what your card holds for the full effect"
+                : "Frames held to an even " + state.Pacing + " fps. On an RX 7800 XT at 45: gaps vary a third as much, -0.4 fps", 12, Ui.Faint);
             paceText.Margin = new Thickness(0, 6, 0, 14);
             right.Children.Add(paceText);
 
@@ -551,6 +552,12 @@ namespace Nanonium
             if (Busy()) return;
             if (!install.Valid) { Say("No Nanonium install found next to the launcher.", true); return; }
             if (settings.Rows.Any(r => r.Changed) && !SaveSettings()) return;
+            if (!File.Exists(install.GameDirFile) && File.Exists(install.ConfigureScript))
+            {
+                try { Track(Runner.SetGameFolder(install), "setup"); Say("First start: type or paste your game's folder in the window that opened, then press PLAY again.", false); }
+                catch (Exception e) { Say("Could not ask for the game folder: " + e.Message, true); }
+                return;
+            }
             try
             {
                 Track(Runner.Play(install, state), "game");
@@ -585,6 +592,11 @@ namespace Nanonium
             {
                 if (code == 0) Cache.MarkWarm(install);
                 Say(code == 0 ? "Pre-warm finished." : "Pre-warm ended with code " + code + " (see logs\\prewarm.log).", code != 0);
+            }
+            else if (what == "setup")
+            {
+                bool ok = File.Exists(install.GameDirFile);
+                Say(ok ? "Game folder saved. Press PLAY to start." : "No game folder was saved. Press PLAY to try again.", !ok);
             }
             else if (what == "bench")
             {

@@ -36,6 +36,8 @@ namespace Nanonium
         public Install(string root) { Root = root; }
 
         public string Bin { get { return Path.Combine(Root, "bin"); } }
+        public string GameDirFile { get { return Path.Combine(Root, "game-dir.txt"); } }
+        public string ConfigureScript { get { return Path.Combine(Bin, "configure.ps1"); } }
         public string LaunchScript { get { return Path.Combine(Bin, "launch-nanonium.ps1"); } }
         public string BenchScript { get { return Path.Combine(Bin, "bench.ps1"); } }
         public string Exe { get { return Path.Combine(Bin, "larp-nanonium.exe"); } }
@@ -162,7 +164,7 @@ namespace Nanonium
         public static Switch Get(string id) { return Switches.First(s => s.Id == id); }
 
         // Frame pacing choices (v0.3): Off, or static at a rate. 45 measured: frame-to-frame change 1.5 to 0.45 ms, -0.4 fps.
-        public static readonly string[] Pacing = { "Off", "45", "42", "40" };
+        public static readonly string[] Pacing = { "Off", "Cap", "45", "42", "40" };   // Cap: even pacing at the game's frame-rate target
     }
 
     public class LauncherState
@@ -173,7 +175,7 @@ namespace Nanonium
         public bool SkipPrewarm;
         public bool SeriesS;
         public string BenchSpot = "-2364.97,-5529.35,3.17";
-        public string Pacing = "45";
+        public string Pacing = "Cap";
 
         public LauncherState(Install i)
         {
@@ -241,6 +243,7 @@ namespace Nanonium
                     else if (s.OffLines != null) l.AddRange(s.OffLines);
                 }
                 if (Pacing == "Off") l.Add("LARP_FRAME_PACING=off");
+                else if (Pacing == "Cap") l.Add("LARP_FRAME_PACING=static");
                 else { l.Add("LARP_FRAME_PACING=static"); l.Add("LARP_FRAME_PACING_FPS=" + Pacing); }
                 return l;
             }
@@ -282,6 +285,18 @@ namespace Nanonium
             if (st.SeriesS) args.Add("-SeriesS");
             args.Add("-EnvFile"); args.Add(Quote(i.EnvFile));
             return Start(i, string.Join(" ", args), false);
+        }
+
+        // First run: asks for the game's folder in a console window of its own (writes game-dir.txt).
+        public static Process SetGameFolder(Install i)
+        {
+            var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -ExecutionPolicy Bypass -File " + Quote(i.ConfigureScript))
+            {
+                WorkingDirectory = i.Root,
+                UseShellExecute = false,
+                WindowStyle = ProcessWindowStyle.Normal,
+            };
+            return Process.Start(psi);
         }
 
         public static Process Prewarm(Install i)

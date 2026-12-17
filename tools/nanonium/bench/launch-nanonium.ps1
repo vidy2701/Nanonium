@@ -18,13 +18,17 @@ $larp = Join-Path $bin 'larp-nanonium.exe'
 if ($Exe) { $larp = Join-Path $bin $Exe; if (-not (Test-Path -LiteralPath $larp)) { throw "no $larp" } }
 
 $gameFile = Join-Path $here 'game-dir.txt'
-if (-not (Test-Path $gameFile)) { throw 'no game-dir.txt: run configure.cmd first' }
+if (-not (Test-Path $gameFile)) {
+    Write-Host 'First start: Nanonium needs to know where your game files are.'
+    & (Join-Path $bin 'configure.ps1')
+    if (-not (Test-Path $gameFile)) { throw 'no game-dir.txt: run Set game folder.cmd' }
+}
 $gameDir = (Get-Content $gameFile -TotalCount 1).Trim().Trim('"')
 $title = @('game_scarlett_master.exe', 'game.exe') |
     ForEach-Object { Join-Path $gameDir $_ } |
     Where-Object { Test-Path $_ } |
     Select-Object -First 1
-if (-not $title) { throw "no game_scarlett_master.exe or game.exe in ${gameDir}: run configure.cmd again" }
+if (-not $title) { throw "no game_scarlett_master.exe or game.exe in ${gameDir}: run Set game folder.cmd again" }
 
 # options.ini: `key = value` lines, `;` starts a comment. A key left out keeps the value below.
 $ini = Join-Path $here 'options.ini'
@@ -257,7 +261,9 @@ $env:LARP_TIMER_RES_US = '500'
 # frame-to-frame change median 1.51/1.68 ms, 95th 4.03/4.19, p99 25.3/24.9; static at 45: 44.6 fps, 0.45 / 2.02 ms, p99 24.2;
 # smooth: no change (GPU-bound: holding early frames only shortens the next gap). Static 45 on by default; a drive check next.
 if (-not $env:LARP_FRAME_PACING) { $env:LARP_FRAME_PACING = 'static' }
-if (-not $env:LARP_FRAME_PACING_FPS) { $env:LARP_FRAME_PACING_FPS = '45' }
+# The rate: the game's frame-rate target (options.ini frame_rate) unless LARP_FRAME_PACING_FPS is set. On a card
+# that runs below the target the pacer only stops catch-up bursts; set the rate a little under what your card holds
+# (the launcher's Frame pacing row, or LARP_FRAME_PACING_FPS) for the full effect. 45 suits an RX 7800 XT.
 # rc.6 rendering fixes (shadow comparison sampler, 16-bit depth bias, AMD CBV sentinel): screenshot-checked 2026-12-17,
 # same picture at the bench spot and 0 fps cost, so they stay at their on defaults (set each to '0' for the old behaviour).
 # --- v1.3.0 RC 7 (EXPERIMENTAL): RDNA 4 Wave32 + Agility SDK 1.621.0 + aiming/streaming stutter fixes ---

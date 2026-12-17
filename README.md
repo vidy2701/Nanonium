@@ -98,13 +98,16 @@ Use the Series X profile with 16 GB of VRAM; 8 to 12 GB cards are better off wit
 
 **Got a Radeon? Send your numbers.** Run the benchmark in the launcher (3 runs), then open an issue with your card, driver, Windows build and the result. Every card added to this table makes the build better for the next person.
 
-## Quick start
+## Install
 
-No exes live in the repo. Build from source (below), then:
+1. Download **Nanonium-1.0.zip** from [Releases](https://github.com/vidy2701/Nanonium/releases) and check it against `SHA256SUMS.txt` if you like (`certutil -hashfile Nanonium-1.0.zip SHA256` in a command prompt).
+2. Unzip it anywhere, keeping the folders as they are.
+3. Open **Nanonium Launcher.exe** and press **PLAY**. The first time, it asks for your game folder (the one with `game_scarlett_master.exe`). Press PLAY again.
+4. The first start builds your shader cache, which takes a few minutes. After that it starts quickly.
 
-1. In a working larp 1.3.2 AMD install, back up `bin\larp.exe` and put the Nanonium build in its place.
-2. Set the switches below, or use the Nanonium launcher, which has them as tick boxes.
-3. Launch once and let the shader warm-up finish. The first start after a new exe rebuilds the shader translations.
+Everything in the zip is built from this repo's `v1.0.0` tag, plus the third-party runtime files listed in `THIRD-PARTY-NOTICES.txt`. Your saves and settings live in `data\7952987A` inside the Nanonium folder, so back that up.
+
+Rather build it yourself? See [Build from source](#build-from-source).
 
 ## Switches
 
