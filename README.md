@@ -164,11 +164,22 @@ The launcher: `tools/nanonium-launcher/build.ps1` on Windows, or `build-linux.sh
 
 Numbers are from one rig. Your card will land somewhere else, so run the benchmark in the launcher and trust your own results over mine.
 
-## What's next
+## Roadmap
 
-- A driving benchmark, for streaming and traversal hitches that a fixed spot can't show
-- Pacing rate per scene, if 45 doesn't hold in the heaviest streets
-- A packaged release with the launcher
+**Next up (1.1): smoothness where it matters**
+- **A driving benchmark.** The fixed spot can't show streaming and traversal hitches. A scripted drive through the city will, and every change will be judged on it too.
+- **Automatic pacing rate.** Instead of picking 45 by hand, measure what your card holds in the first minute and pace a little under it.
+- **Hitch hunting** with the drive data: shader compiles that still slip into play, and streaming spikes.
+
+**Then (1.2): more Radeon cards**
+- **RX 6000 and RX 9000 results** from people running it (send yours), and fixes for whatever they turn up.
+- **RX 9000 paths checked on real hardware.** The wave32 and copy-queue switches turn on for RDNA 4 automatically, but haven't been measured by me.
+
+**Making releases trustworthy**
+- **Releases built by GitHub Actions** from the tag, so anyone can see the exe came from this source, with checksums produced in the same run.
+- **Launcher polish:** a folder picker for the game folder, an update check against Releases, and a first-run walkthrough.
+
+**Not planned:** frame generation as a headline number, trainers or cheat menus, multiplayer, and anything that unlocks content you don't own.
 
 ## Credits
 

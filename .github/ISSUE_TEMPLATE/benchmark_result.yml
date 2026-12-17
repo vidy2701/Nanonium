@@ -1,0 +1,48 @@
+name: Benchmark result
+description: Share your numbers from the launcher's benchmark so others know what to expect on their card.
+title: "[Benchmark] <your GPU> - <avg fps>"
+labels: ["benchmark"]
+body:
+  - type: markdown
+    attributes:
+      value: Run Launcher > Benchmark > 3 runs with your usual setup, then fill this in. Every card helps.
+  - type: input
+    id: gpu
+    attributes: { label: GPU, placeholder: "RX 6800 XT 16 GB" }
+    validations: { required: true }
+  - type: input
+    id: cpu
+    attributes: { label: CPU and RAM, placeholder: "Ryzen 5 7600, 32 GB DDR5-6000" }
+    validations: { required: true }
+  - type: input
+    id: driver
+    attributes: { label: Adrenalin driver, placeholder: "26.12.1" }
+    validations: { required: true }
+  - type: input
+    id: windows
+    attributes: { label: Windows build, description: "Win+R, winver", placeholder: "Windows 11 25H2 (26200)" }
+    validations: { required: true }
+  - type: dropdown
+    id: sam
+    attributes: { label: Smart Access Memory / Resizable BAR, options: ["On", "Off", "Not sure"] }
+    validations: { required: true }
+  - type: dropdown
+    id: profile
+    attributes: { label: Profile, options: ["Series X", "Series S"] }
+    validations: { required: true }
+  - type: input
+    id: res
+    attributes: { label: Resolution and upscaler, placeholder: "1440p, FSR Quality" }
+    validations: { required: true }
+  - type: input
+    id: pacing
+    attributes: { label: Frame pacing setting, placeholder: "Off / Cap / 45 / 42 / 40" }
+  - type: textarea
+    id: result
+    attributes:
+      label: Result
+      description: The benchmark line from the launcher (average fps, p95 and p99), or paste logs\bench\<label>\summary.txt.
+    validations: { required: true }
+  - type: textarea
+    id: notes
+    attributes: { label: Anything else, description: "Stutters, crashes, settings you changed." }

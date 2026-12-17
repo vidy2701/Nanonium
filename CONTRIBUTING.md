@@ -1,28 +1,28 @@
-# Contributing to larp
+# Contributing to Nanonium
 
-Thank you for helping improve `larp`! Because this project moves fast across Windows NVIDIA, Windows AMD, and Linux/Proton, please follow these guidelines so maintainers can review and merge your work quickly and safely.
+Nanonium takes changes that make a Radeon run the game faster or smoother, and can prove it.
 
-## Pull Request Rules
-1. **Keep PRs small and focused.** One PR = one bug fix, optimization, or feature. Large multi-feature PRs are hard to bisect and will be asked to split.
-2. **Never break Windows NVIDIA Stable (`main`).** Any AMD-only or Linux/Wine-only workaround must be cleanly vendor-gated (`is_amd()`, `on_wine()`) or target `amd-test` / `linux-test`.
-3. **State cache impact honestly.** Any change to `crates/larp-shader/` or `shaders/` invalidates users' compiled shader/pipeline caches — note `NONE`, `PARTIAL`, or `FULL` in the PR template.
-4. **Add tests and report real hardware honestly.** Always run:
-   ```pwsh
-   cargo test --workspace
-   cargo check --workspace --features diagnostics
-   cargo build --release -p larp
-   ```
-   Clearly state whether a change was tested in-game (and on which GPU/driver/OS) or unit-tested only.
-5. **Respect `blobs.rs` scoping (PR #376).** Native Windows PSO blobs must stay scoped by adapter, driver version, and PIX mode (`legacy_windows_blobs_are_ignored_and_incomplete_identity_reuses_only_memory` must pass).
-6. **Pure LF on Linux scripts.** All files under `linux/` must use LF line endings and pass `bash -n`.
-7. **Zero copyrighted or binary files.** Never commit `.exe`, `.dll`, `.pdb`, game files, dumps, keys, or piracy/repack links. All contributions are licensed under **GPL-3.0-or-later**.
+## The easiest way to help: benchmark results
 
-## Becoming a Triage or Subsystem Maintainer
-Active contributors with a track record of clean, well-tested PRs or accurate log triage may be invited to:
-1. **Triage role:** label issues, request missing `zip-logs`, close verified duplicates.
-2. **Subsystem Reviewer / Maintainer:** review PRs in your area of expertise (GPU/D3D12, Shaders, AMD, Linux/Proton, Audio, Input). All merges to `main`, `amd-test`, and `linux-test` require green CI and PR review; release tags (`v*`) remain repository-admin only.
+Run **Launcher > Benchmark > 3 runs** on your card and open a [Benchmark result](https://github.com/vidy2701/Nanonium/issues/new?template=benchmark_result.yml) issue. RX 6000 and RX 9000 numbers are the most useful right now, because I only own an RX 7800 XT.
 
-### Maintainer Triage Queues
-- **New issues to triage:** `is:issue is:open label:triage`
-- **Safe zero-recompile PRs to review first:** `is:pr is:open label:cache:none -label:size:XL`
-- **Verified & ready for final merge:** `is:pr is:open label:reviewed-ready`
+## Code changes
+
+1. **One change per pull request**, behind its own `LARP_*` switch, off by default until it measures better.
+2. **Measure it.** Before and after on your card, 3 scripted runs each, with average fps, p99 and frame-to-frame change (`tools/nanonium/bench/benchcompare.py` prints all three). Say which GPU, driver and Windows build.
+3. **If it costs fps, smoothness or stability, it doesn't land.** That includes "neutral but more complex".
+4. **Run the tests:** `cargo test --workspace` and a release build (`cargo build --release -p larp`).
+5. **Never commit game files, dumps, binaries or copyrighted assets.** Exes go in Releases, built from a tagged commit.
+6. **Changes under `crates/larp-shader/` or `shaders/` rebuild everyone's shader cache.** Say so in the pull request.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| `crates/larp-gpu/src/frame/pacer.rs` | Frame pacing (static and smooth) |
+| `crates/larp-gpu/src/host.rs` | Queues, submission, the compute queue |
+| `tools/nanonium/bench/` | Benchmark script, comparison tool, launch script |
+| `tools/nanonium-launcher/` | The Windows launcher (C#, .NET Framework) |
+| `tools/nanonium/package/` | Files that go in the release zip |
+
+Nanonium is GPL-3.0-or-later. By contributing you agree your change is released under the same licence.
