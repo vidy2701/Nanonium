@@ -2,26 +2,19 @@
 
 <img src="docs/nanonium/icon.png" alt="Nanonium" width="120">
 
-# NANONIUM
+# Nanonium
 
-### Real frames. No frame generation. Built for Radeon.
+A Radeon build of larp. 45.9 fps at full Series X quality on an RX 7800 XT, with no frame generation.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
-![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20x64-0078D6)
-![Tuned on](https://img.shields.io/badge/tuned%20on-Radeon%20RX%207800%20XT-ED1C24)
 ![Version](https://img.shields.io/badge/Nanonium-1.0-7B208F)
-![Frame gen](https://img.shields.io/badge/frame%20generation-none-2ea043)
-
-**45.9 fps at full Series X quality on an RX 7800 XT.**<br>
-**Frame-to-frame jitter cut by 69% when paced. 39 scripted runs on 1.0, zero crashes.**
+![Platform](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6)
 
 </div>
 
----
+Nanonium is my build of [larp](https://github.com/larpcity/larp), the compatibility layer that runs an Xbox Series title on Windows from your own files. I play on an RX 7800 XT, so that's the card it's tuned on, and the changes help AMD cards the most.
 
-Nanonium is a Radeon-first build of [larp](https://github.com/larpcity/larp), the compatibility layer that runs an Xbox Series title natively on Windows from your own files. If you game on an AMD card, this is built for you.
-
-A lot of builds post big numbers with frame generation switched on. Nanonium doesn't. Every frame you see, your card rendered. I spent the time on the boring part: profiling where a Radeon actually loses time, changing one thing, measuring it three times, and throwing it out if it didn't hold up. Most ideas didn't. The ones that did are in here, and so is the list of the ones that didn't, so you don't waste a weekend on them.
+Plenty of builds quote their numbers with frame generation on. Every number here is frames the card actually rendered. Most of the work was dull: profile where a Radeon loses time, change one thing, run the benchmark three times, keep it or bin it. Most ideas got binned. The ones that survived are in this build, and the ones that didn't are listed further down so you can skip them.
 
 > [!IMPORTANT]
 > No game files, code or assets are included. You need your own legally obtained copy of the game. Nanonium is an independent project and has nothing to do with the game's developer or publisher, or with Microsoft.
@@ -43,12 +36,7 @@ A lot of builds post big numbers with frame generation switched on. Nanonium doe
 
 </div>
 
-What that means in practice:
-
-- **+2.9 fps, every frame faster.** The compute queue takes about 1.4 ms off a frame whether the street is quiet or packed. It isn't a lucky average.
-- **Even frame delivery.** The paced build hands frames to the display at a steady rate. The median change from one frame to the next drops from 1.44 ms to 0.45 ms, and the worst 5% from 4.02 ms to 2.02 ms. That's the difference you feel on a camera pan.
-- **Slow frames get faster too.** p99 goes from 25.2 ms to 24.2 ms.
-- **The card is fully used.** 98% GPU load at a steady 2,550 MHz with 70 W of power headroom left. Nothing is waiting around.
+The compute queue takes about 1.4 ms off every frame, quiet street or busy one. With pacing on, frames reach your screen at a steady rate: the median change from one frame to the next drops from 1.44 ms to 0.45 ms, the worst 5% from 4.02 ms to 2.02 ms, and the slowest 1% of frames get a millisecond quicker. You feel that most on camera pans. The card sits at 98% load at its full 2,550 MHz with power to spare, so this is close to what it can do at these settings.
 
 Rig: Ryzen 7 7800X3D, Radeon RX 7800 XT 16 GB, 32 GB DDR5-6000, Windows 11 25H2 (build 26200), Adrenalin 26.12.1, 1080p, Series X profile, every graphics setting at its Series X default, frame generation off.
 
@@ -81,19 +69,33 @@ Use the Series X profile with 16 GB of VRAM; 8 to 12 GB cards are better off wit
 
 ## What's inside
 
-**A real compute queue.** The game's compute work runs on its own D3D12 compute queue next to graphics, so the GPU overlaps the two instead of queueing compute behind everything else. Graphics-queue waits drop from 24 to 21 per frame. Fun fact: on Windows 23H2 this exact change was slower (36.8 vs 38.3 fps). On 25H2, GPU upload heaps remove the per-frame copy traffic, and it flips into the biggest single win in the build. If you ruled something out on older Windows, test it again.
+### A real compute queue
 
-**Static frame pacing.** `LARP_FRAME_PACING=static` holds each frame at the flip wait so presents land at an even rate. When a frame runs late, the schedule restarts from it instead of rushing the next few frames out to catch up, so a hitch stays one hitch. Ported from larp-more-better 0.6.0, with unit tests.
+The game's compute work runs on its own D3D12 compute queue next to graphics, so the GPU overlaps the two instead of queueing compute behind everything else. Graphics-queue waits drop from 24 to 21 per frame. On Windows 23H2 the same change was slower (36.8 vs 38.3 fps). On 25H2, GPU upload heaps remove the per-frame copy traffic, and it became the biggest single gain in the build. Anything you ruled out on older Windows is worth testing again.
 
-**Frame-ahead release.** The render thread used to wait at the end of every frame for the previous one to finish completely. Now it only waits until it's actually safe to carry on. A `verify` mode checks that point before it's ever trusted.
+### Static frame pacing
 
-**No background recompiles.** Windows' D3D12 runtime keeps recompiling shaders in the background for minutes after a load, on the same CPU cores the game needs. Nanonium switches that off for the session.
+`LARP_FRAME_PACING=static` holds each frame at the flip wait so presents land at an even rate. When a frame runs late, the schedule restarts from it instead of rushing the next few frames out to catch up, so a hitch stays one hitch. Ported from larp-more-better 0.6.0, with unit tests.
 
-**A barrier sanitiser.** Barriers recorded on a compute list get rewritten to what a compute queue accepts, instead of being dropped. Dropped barriers are how you get flicker and device removals.
+### Frame-ahead release
 
-**Rendering fixes kept on.** The shadow comparison sampler fix, the 16-bit depth bias fix and the AMD constant-buffer sentinel. I checked them against screenshots with them off: same picture, 0 fps cost, and one fewer way for a Radeon to fault.
+The render thread used to wait at the end of every frame for the previous one to finish completely. Now it only waits until it's actually safe to carry on. A `verify` mode checks that point before it's ever trusted.
 
-**Proper measuring tools.** A scripted benchmark (`tools/nanonium/bench/bench.ps1`) that loads a save at a fixed spot, freezes the clock and weather, walks and turns the camera the same way every time, and records 35 seconds. `benchcompare.py` compares runs by p99, frame-to-frame change and milliseconds per frame at equal draw counts, so a busy scene is only ever compared with a busy scene.
+### No background recompiles
+
+Windows' D3D12 runtime keeps recompiling shaders in the background for minutes after a load, on the same CPU cores the game needs. Nanonium switches that off for the session.
+
+### A barrier sanitiser
+
+Barriers recorded on a compute list get rewritten to what a compute queue accepts, instead of being dropped. Dropped barriers are how you get flicker and device removals.
+
+### Rendering fixes kept on
+
+The shadow comparison sampler fix, the 16-bit depth bias fix and the AMD constant-buffer sentinel. I checked them against screenshots with them off: same picture, 0 fps cost, and one fewer way for a Radeon to fault.
+
+### Proper measuring tools
+
+A scripted benchmark (`tools/nanonium/bench/bench.ps1`) that loads a save at a fixed spot, freezes the clock and weather, walks and turns the camera the same way every time, and records 35 seconds. `benchcompare.py` compares runs by p99, frame-to-frame change and milliseconds per frame at equal draw counts, so a busy scene is only ever compared with a busy scene.
 
 ## What didn't work (so you can skip it)
 
@@ -167,20 +169,20 @@ Numbers are from one rig. Your card will land somewhere else, so run the benchma
 
 ## Roadmap
 
-**Next up (1.1): smoothness where it matters**
-- **A driving benchmark.** The fixed spot can't show streaming and traversal hitches. A scripted drive through the city will, and every change will be judged on it too.
-- **Automatic pacing rate.** Instead of picking 45 by hand, measure what your card holds in the first minute and pace a little under it.
-- **Hitch hunting** with the drive data: shader compiles that still slip into play, and streaming spikes.
+### 1.1: smoothness where it matters
+- A driving benchmark. The fixed spot can't show streaming and traversal hitches. A scripted drive through the city will, and every change will be judged on it too.
+- Automatic pacing rate. Instead of picking 45 by hand, measure what your card holds in the first minute and pace a little under it.
+- Hitch hunting with the drive data: shader compiles that still slip into play, and streaming spikes.
 
-**Then (1.2): more Radeon cards**
-- **RX 6000 and RX 9000 results** from people running it (send yours), and fixes for whatever they turn up.
-- **RX 9000 paths checked on real hardware.** The wave32 and copy-queue switches turn on for RDNA 4 automatically, but haven't been measured by me.
+### 1.2: more Radeon cards
+- RX 6000 and RX 9000 results from people running it (send yours), and fixes for whatever they turn up.
+- RX 9000 paths checked on real hardware. The wave32 and copy-queue switches turn on for RDNA 4 automatically, but haven't been measured by me.
 
-**Making releases trustworthy**
-- **Releases built by GitHub Actions** from the tag, so anyone can see the exe came from this source, with checksums produced in the same run.
-- **Launcher polish:** a folder picker for the game folder, an update check against Releases, and a first-run walkthrough.
+### Releases you can check
+- Releases built by GitHub Actions from the tag, so anyone can see the exe came from this source, with checksums produced in the same run.
+- Launcher polish: a folder picker for the game folder, an update check against Releases, and a first-run walkthrough.
 
-**Not planned:** frame generation as a headline number, trainers or cheat menus, multiplayer, and anything that unlocks content you don't own.
+Not planned: frame generation as a headline number, trainers or cheat menus, multiplayer, and anything that unlocks content you don't own.
 
 ## Credits
 
