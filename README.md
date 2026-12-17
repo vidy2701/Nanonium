@@ -19,7 +19,7 @@
 
 ---
 
-Nanonium is my Radeon build of [larp](https://github.com/larpcity/larp), the compatibility layer that runs an Xbox Series title natively on Windows from your own files.
+Nanonium is a Radeon-first build of [larp](https://github.com/larpcity/larp), the compatibility layer that runs an Xbox Series title natively on Windows from your own files. If you game on an AMD card, this is built for you.
 
 A lot of builds post big numbers with frame generation switched on. Nanonium doesn't. Every frame you see, your card rendered. I spent the time on the boring part: profiling where a Radeon actually loses time, changing one thing, measuring it three times, and throwing it out if it didn't hold up. Most ideas didn't. The ones that did are in here, and so is the list of the ones that didn't, so you don't waste a weekend on them.
 
@@ -82,6 +82,21 @@ Rig: Ryzen 7 7800X3D, Radeon RX 7800 XT 16 GB, 32 GB DDR5-6000, Windows 11 25H2 
 | Rewriting the heaviest shaders | Not worth it. About 1,400 pipelines a frame and the biggest is 3.6% of it |
 
 The last three rows tell the real story. On this card the frame is limited by the sheer amount of geometry and compute the game pushes, not by resolution or ray tracing. Dropping to Series S, which cuts resolution and settings hard, buys 2.4 fps. So I kept every setting at Series X and went after smoothness instead.
+
+## Built for Radeon
+
+The Xbox Series X and S run on AMD graphics, and Nanonium sits on the AMD-focused line of larp builds, so a Radeon gets the most out of it.
+
+| Your card | Status |
+|---|---|
+| RX 7000 (RDNA 3) | Tuned and measured on an RX 7800 XT |
+| RX 9000 (RDNA 4) | Should run. Its own wave32 and copy-queue paths switch on automatically. Not tested by me yet |
+| RX 6000 (RDNA 2) | Should run. Not tested by me yet |
+| NVIDIA / Intel | The layer runs, but nothing here was tuned for them |
+
+Use the Series X profile with 16 GB of VRAM; 8 to 12 GB cards are better off with Series S. Windows 11 24H2 or newer with Smart Access Memory (Resizable BAR) on matters more than you'd think: on 23H2 the same build ran about 3.5 fps slower, and the compute queue win only appears on 24H2+.
+
+**Got a Radeon? Send your numbers.** Run the benchmark in the launcher (3 runs), then open an issue with your card, driver, Windows build and the result. Every card added to this table makes the build better for the next person.
 
 ## Quick start
 
