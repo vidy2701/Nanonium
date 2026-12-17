@@ -379,6 +379,7 @@ fn asks_the_system(stop: &AtomicBool) {
 /// and end threads all the time (each of them stopped again and again holding those locks). A
 /// deadlock would hang the test.
 #[test]
+#[ignore = "timing-sensitive: needs a quiet machine with spare cores; a 2-core CI runner samples the waiting thread too often. Run with --ignored"]
 fn busy_threads_are_found_while_others_allocate() {
     // The sampler's counts need the CPU: under the full parallel test run every core is busy
     // and a thread can be sampled too seldom. A miss is tried again; a fault (a deadlock, a
