@@ -51,6 +51,8 @@ The numbers above come from a fixed spot. Here is an hour of normal play on the 
 
 It holds 45 in most of the city, and 78% of the time overall. In the heaviest streets the card drops to about 42, below the pacing rate, so frames get less even there. That's exactly what the automatic pacing rate on the roadmap is for. Nine frames over 50 ms in 24 minutes, one over 100 ms (while the world was loading in), no errors. The card peaked at 81 °C hot spot and 209 W.
 
+I also ran a stress session: 13 minutes of deliberate chaos around the city, the kind of play that loads the frame hardest. It averaged 43.2 fps, with 62% of the time at 44 or above and scenes peaking at 13,700 draws per frame. The worst 5 seconds dropped to 29 fps. There were 20 frames over 50 ms and 5 over 100 ms, the longest a 2.3 second stall, so hitches under heavy action are the first thing on the 1.1 list. No errors.
+
 Rig: Ryzen 7 7800X3D, Radeon RX 7800 XT 16 GB, 32 GB DDR5-6000, Windows 11 25H2 (build 26200), Adrenalin 26.12.1, 1080p, Series X profile, every graphics setting at its Series X default, frame generation off.
 
 ## Install
