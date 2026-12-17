@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="318" viewBox="0 0 820 318" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<text x="0" y="26" font-size="19" font-weight="600" fill="#e6edf3">The compute queue adds 2.9 fps. Pacing takes the jitter back out.</text>
+<text x="0" y="50" font-size="13" fill="#9198a1">RX 7800 XT, Series X settings, 1080p, no frame generation. Mean of 3 scripted runs per setup.</text>
+<text x="196" y="84" font-size="13" font-weight="600" fill="#e6edf3">Average fps</text>
+<text x="196" y="102" font-size="12" fill="#9198a1">higher is better</text>
+<line x1="196.0" y1="116" x2="196.0" y2="242" stroke="#3d444d" stroke-width="1"/>
+<text x="196.0" y="260" font-size="11" fill="#9198a1" text-anchor="middle">0</text>
+<line x1="245.0" y1="116" x2="245.0" y2="242" stroke="#262c36" stroke-width="1"/>
+<text x="245.0" y="260" font-size="11" fill="#9198a1" text-anchor="middle">10</text>
+<line x1="294.0" y1="116" x2="294.0" y2="242" stroke="#262c36" stroke-width="1"/>
+<text x="294.0" y="260" font-size="11" fill="#9198a1" text-anchor="middle">20</text>
+<line x1="343.0" y1="116" x2="343.0" y2="242" stroke="#262c36" stroke-width="1"/>
+<text x="343.0" y="260" font-size="11" fill="#9198a1" text-anchor="middle">30</text>
+<line x1="392.0" y1="116" x2="392.0" y2="242" stroke="#262c36" stroke-width="1"/>
+<text x="392.0" y="260" font-size="11" fill="#9198a1" text-anchor="middle">40</text>
+<line x1="441.0" y1="116" x2="441.0" y2="242" stroke="#262c36" stroke-width="1"/>
+<text x="441.0" y="260" font-size="11" fill="#9198a1" text-anchor="middle">50</text>
+<path d="M196,133.0 H402.7 Q406.7,133.0 406.7,137.0 V147.0 Q406.7,151.0 402.7,151.0 H196 Z" fill="#5c5868"/>
+<text x="414.7" y="147.0" font-size="13" fill="#e6edf3">43.0</text>
+<path d="M196,173.0 H416.9 Q420.9,173.0 420.9,177.0 V187.0 Q420.9,191.0 416.9,191.0 H196 Z" fill="#e27a2c"/>
+<text x="428.9" y="187.0" font-size="13" font-weight="600" fill="#e6edf3">45.9</text>
+<path d="M196,213.0 H410.5 Q414.5,213.0 414.5,217.0 V227.0 Q414.5,231.0 410.5,231.0 H196 Z" fill="#ef4f8a"/>
+<text x="422.5" y="227.0" font-size="13" font-weight="600" fill="#e6edf3">44.6</text>
+<text x="505" y="84" font-size="13" font-weight="600" fill="#e6edf3">Frame-to-frame change (median)</text>
+<text x="505" y="102" font-size="12" fill="#9198a1">lower is smoother</text>
+<line x1="505.0" y1="116" x2="505.0" y2="242" stroke="#3d444d" stroke-width="1"/>
+<text x="505.0" y="260" font-size="11" fill="#9198a1" text-anchor="middle">0</text>
+<line x1="566.2" y1="116" x2="566.2" y2="242" stroke="#262c36" stroke-width="1"/>
+<text x="566.2" y="260" font-size="11" fill="#9198a1" text-anchor="middle">0.5</text>
+<line x1="627.5" y1="116" x2="627.5" y2="242" stroke="#262c36" stroke-width="1"/>
+<text x="627.5" y="260" font-size="11" fill="#9198a1" text-anchor="middle">1</text>
+<line x1="688.8" y1="116" x2="688.8" y2="242" stroke="#262c36" stroke-width="1"/>
+<text x="688.8" y="260" font-size="11" fill="#9198a1" text-anchor="middle">1.5</text>
+<line x1="750.0" y1="116" x2="750.0" y2="242" stroke="#262c36" stroke-width="1"/>
+<text x="750.0" y="260" font-size="11" fill="#9198a1" text-anchor="middle">2</text>
+<path d="M505,133.0 H562.2 Q566.2,133.0 566.2,137.0 V147.0 Q566.2,151.0 562.2,151.0 H505 Z" fill="#5c5868"/>
+<text x="574.2" y="147.0" font-size="13" fill="#e6edf3">0.50 ms</text>
+<path d="M505,173.0 H677.4 Q681.4,173.0 681.4,177.0 V187.0 Q681.4,191.0 677.4,191.0 H505 Z" fill="#e27a2c"/>
+<text x="689.4" y="187.0" font-size="13" font-weight="600" fill="#e6edf3">1.44 ms</text>
+<path d="M505,213.0 H556.1 Q560.1,213.0 560.1,217.0 V227.0 Q560.1,231.0 556.1,231.0 H505 Z" fill="#ef4f8a"/>
+<text x="568.1" y="227.0" font-size="13" font-weight="600" fill="#e6edf3">0.45 ms</text>
+<text x="0" y="147.0" font-size="13.5" fill="#9198a1">Base switches</text>
+<text x="0" y="187.0" font-size="13.5" fill="#e6edf3">Nanonium 1.0, unpaced</text>
+<text x="0" y="227.0" font-size="13.5" font-weight="600" fill="#e6edf3">Nanonium 1.0, paced at 45</text>
+<text x="0" y="302" font-size="11.5" fill="#9198a1">Base switches use a second graphics queue. Paced = LARP_FRAME_PACING=static at 45 fps. Windows 11 25H2, Adrenalin 26.12.1.</text>
+</svg>

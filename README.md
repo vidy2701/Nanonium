@@ -36,9 +36,10 @@ A lot of builds post big numbers with frame generation switched on. Nanonium doe
 | **Nanonium 1.0** | **45.9** | 25.0 ms | 1.44 ms |
 | **Nanonium 1.0, paced at 45** | 44.6 | **24.2 ms** | **0.45 ms** |
 
-<img src="docs/nanonium/fps.svg" alt="Average fps: base switches 43.0, Nanonium 1.0 45.9, paced 44.6" width="680">
-
-<img src="docs/nanonium/pacing.svg" alt="Median frame-to-frame change: base 0.50 ms, compute queue unpaced 1.44 ms, Nanonium paced 0.45 ms" width="680">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/nanonium/chart-dark.svg">
+  <img src="docs/nanonium/chart-light.svg" alt="Average fps: base switches 43.0, Nanonium 1.0 unpaced 45.9, paced at 45 44.6. Median frame-to-frame change: 0.50 ms, 1.44 ms, 0.45 ms." width="820">
+</picture>
 
 </div>
 
