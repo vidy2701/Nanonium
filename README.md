@@ -143,13 +143,16 @@ The last three rows tell the real story. On this card the frame is limited by th
 
 ## The launcher
 
-`tools/nanonium-launcher` builds a small Windows launcher. It needs no install, just the .NET Framework that ships with Windows.
+`tools/nanonium-launcher` builds a small Windows launcher. It needs no install, just the .NET Framework that ships with Windows. Release 1.0 ships launcher 0.3; the source here is launcher 1.0, which comes in the 1.1 release.
 
-- **Play** with profiles, the switches above as tick boxes, frame pacing (Off / 45 / 42 / 40) and Series X or S
+- **Home**: PLAY, your last session's numbers, and anything that needs a look (a crash, an update)
+- **Tuning**: profiles, every switch as a toggle with what it measured, frame pacing, Series X or S
 - **Display and Graphics**: every row of the game's settings file, grouped and searchable
-- **Benchmark**: the scripted run with your current setup, 1, 3 or 5 runs, results saved with the build
-- **Sessions**: the numbers of every play session started from it
-- **Tools**: shader cache status and pre-warm, save backups with one-click restore, and every build in `bin` with one click to switch between them
+- **Saves**: a copy of your saves before every PLAY (the newest 10 kept), your own named copies, one-click restore that copies what's there first, zip import and export
+- **Versions**: checks every file against the release's SHA-256 and repairs damaged ones; installs a new release from GitHub only after checking its SHA-256, keeps any script you changed (the new one goes beside it as `.new`), and keeps the replaced files so **Go back** undoes the update
+- **Performance**: the scripted benchmark and every play session's numbers
+- **My PC**: your card, video memory, RAM, Windows build and AVX2, what each means for Nanonium, and suggestions that change nothing until you press Apply
+- **Help**: a problem report zip with your Windows user and PC names taken out, a pre-filled GitHub issue, and a one-time **safe start** after a crash that changes nothing of yours
 
 ## Build from source
 
@@ -186,8 +189,11 @@ Numbers are from one rig. Your card will land somewhere else, so run the benchma
 
 ### 1.1: smoothness where it matters
 - A driving benchmark. The fixed spot can't show streaming and traversal hitches. A scripted drive through the city will, and every change will be judged on it too.
+- Hitch hunting. A diagnostic build now names what makes each big memory burst: at a save load or a teleport the layer makes 1 to 2.7 GB of objects in a few seconds, with stalls of 0.3 to 2 seconds. Those land while the world loads; the drive data will show which ones reach real play.
 - Automatic pacing rate. Instead of picking 45 by hand, measure what your card holds in the first minute and pace a little under it.
-- Hitch hunting with the drive data: shader compiles that still slip into play, and streaming spikes.
+- Native shader translation against the shader-replace pack, measured on Radeon (another fork dropped its pack after native got faster on NVIDIA).
+- A profile-guided build (another fork measured +6% from one) and logging off the frame thread.
+- Launcher 1.0 (above).
 
 ### 1.2: more Radeon cards
 - RX 6000 and RX 9000 results from people running it (send yours), and fixes for whatever they turn up.
@@ -195,7 +201,7 @@ Numbers are from one rig. Your card will land somewhere else, so run the benchma
 
 ### Releases you can check
 - Releases built by GitHub Actions from the tag, so anyone can see the exe came from this source, with checksums produced in the same run.
-- Launcher polish: a folder picker for the game folder, an update check against Releases, and a first-run walkthrough.
+- Signed releases, if SignPath Foundation accepts the project (it signs open-source builds made by GitHub Actions).
 
 Not planned: frame generation as a headline number, trainers or cheat menus, multiplayer, and anything that unlocks content you don't own.
 

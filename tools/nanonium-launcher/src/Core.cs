@@ -67,7 +67,12 @@ namespace Nanonium
                 return Path.Combine(Root, name);
             }
         }
-        public string SavesBackups { get { return Path.Combine(Path.GetDirectoryName(Root) ?? Root, "Saves"); } }
+        public string SavesDir { get { return Path.Combine(Data, "saves"); } }
+        public string Library { get { return Path.Combine(State, "saves"); } }          // v1.0: the launcher's save copies
+        public string Previous { get { return Path.Combine(State, "previous"); } }      // v1.0: the version before the last update
+        public string Downloads { get { return Path.Combine(State, "downloads"); } }
+        public string InstalledIni { get { return Path.Combine(State, "installed.ini"); } }
+        public string InstalledManifest { get { return Path.Combine(State, "installed.sha256"); } }
 
         public bool Valid { get { return File.Exists(LaunchScript) && File.Exists(Exe); } }
 
@@ -176,6 +181,9 @@ namespace Nanonium
         public bool SeriesS;
         public string BenchSpot = "-2364.97,-5529.35,3.17";
         public string Pacing = "Cap";
+        public string LastCrash = "";      // v1.0: why the last session ended badly ("" when it ended well)
+        public string LastCrashWhen = "";
+        public string SkippedUpdate = "";  // a release tag the player said not now to
 
         public LauncherState(Install i)
         {
@@ -188,6 +196,9 @@ namespace Nanonium
             if (d.TryGetValue("series_s", out v)) SeriesS = v == "1";
             if (d.TryGetValue("bench_spot", out v)) BenchSpot = v;
             if (d.TryGetValue("pacing", out v) && Catalog.Pacing.Contains(v)) Pacing = v;
+            if (d.TryGetValue("last_crash", out v)) LastCrash = v;
+            if (d.TryGetValue("last_crash_when", out v)) LastCrashWhen = v;
+            if (d.TryGetValue("skipped_update", out v)) SkippedUpdate = v;
             // From v0.2: the old -RealQueue flag becomes the env switch, and the measured 25H2 win is on.
             string ver;
             if (!d.TryGetValue("version", out ver) || ver != "3")
@@ -209,6 +220,9 @@ namespace Nanonium
                 { "series_s", SeriesS ? "1" : "0" },
                 { "bench_spot", BenchSpot },
                 { "pacing", Pacing },
+                { "last_crash", LastCrash },
+                { "last_crash_when", LastCrashWhen },
+                { "skipped_update", SkippedUpdate },
                 { "version", "3" },
             }, "Nanonium Launcher state. Safe to delete: the launcher starts again from Full quality.");
         }
@@ -249,11 +263,12 @@ namespace Nanonium
             }
         }
 
-        public void WriteEnvFile()
+        public void WriteEnvFile(bool safe = false)
         {
             Directory.CreateDirectory(install.State);
-            var lines = new List<string> { "# Written by the Nanonium Launcher at each start: the switches of the chosen profile." };
-            lines.AddRange(EnvLines);
+            var lines = new List<string> { safe ? "# Written by the Nanonium Launcher: a safe start after a crash, for this one start only."
+                                                : "# Written by the Nanonium Launcher at each start: the switches of the chosen profile." };
+            lines.AddRange(safe ? (IEnumerable<string>)Safety.SafeLines : EnvLines);
             File.WriteAllLines(install.EnvFile, lines, new UTF8Encoding(false));
         }
 
@@ -276,13 +291,14 @@ namespace Nanonium
     {
         static string Quote(string s) { return "\"" + s + "\""; }
 
-        public static Process Play(Install i, LauncherState st)
+        // safe: one start with the gentle values of Safety.SafeLines, Series S and no script switches.
+        public static Process Play(Install i, LauncherState st, bool safe = false)
         {
-            st.WriteEnvFile();
+            st.WriteEnvFile(safe);
             var args = new List<string> { "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", Quote(i.LaunchScript) };
-            args.AddRange(st.Flags);
+            if (!safe) args.AddRange(st.Flags);
             if (st.SkipPrewarm) args.Add("-NoPrewarm");
-            if (st.SeriesS) args.Add("-SeriesS");
+            if (st.SeriesS || safe) args.Add("-SeriesS");
             args.Add("-EnvFile"); args.Add(Quote(i.EnvFile));
             return Start(i, string.Join(" ", args), false);
         }
@@ -463,51 +479,6 @@ namespace Nanonium
             }
             File.Copy(path, i.Exe, true);
             return kept;
-        }
-    }
-
-    public static class Saves
-    {
-        // A zip of data\7952987A (saves, storage, settings.ini) in the Saves folder beside the Nanonium folder.
-        public static string Backup(Install i)
-        {
-            Directory.CreateDirectory(i.SavesBackups);
-            string zip = Path.Combine(i.SavesBackups, "Nanonium-saves-" + DateTime.Now.ToString("yyyy-MM-dd-HHmm") + ".zip");
-            if (File.Exists(zip)) File.Delete(zip);
-            using (var a = ZipFile.Open(zip, ZipArchiveMode.Create))
-            {
-                foreach (var f in Directory.EnumerateFiles(i.Data, "*", SearchOption.AllDirectories))
-                {
-                    string rel = f.Substring(i.Data.Length).TrimStart('\\');
-                    if (rel.StartsWith("temp", StringComparison.OrdinalIgnoreCase)) continue;
-                    a.CreateEntryFromFile(f, rel.Replace('\\', '/'));
-                }
-            }
-            return zip;
-        }
-
-        public static List<string> List(Install i)
-        {
-            if (!Directory.Exists(i.SavesBackups)) return new List<string>();
-            return Directory.GetFiles(i.SavesBackups, "Nanonium-saves-*.zip").OrderByDescending(f => f).ToList();
-        }
-
-        // Puts a backup back: the current files are backed up first, then the zip's files replace them.
-        public static string Restore(Install i, string zip)
-        {
-            string before = Backup(i);
-            using (var a = ZipFile.OpenRead(zip))
-            {
-                foreach (var e in a.Entries)
-                {
-                    if (string.IsNullOrEmpty(e.Name)) continue;
-                    string target = Path.GetFullPath(Path.Combine(i.Data, e.FullName.Replace('/', '\\')));
-                    if (!target.StartsWith(Path.GetFullPath(i.Data), StringComparison.OrdinalIgnoreCase)) continue;
-                    Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    e.ExtractToFile(target, true);
-                }
-            }
-            return before;
         }
     }
 }

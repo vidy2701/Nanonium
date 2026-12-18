@@ -25,7 +25,9 @@ param(
     [string]$Save = 'saves.bench',  # copy of data\7952987A\saves put back before each run and at the end ('' : none)
     [int]$TimeoutS = 900,
     [string]$Launch = 'launch-bench.ps1',  # the launch script in bin\ the runs go through (the benchmark's own copy)
-    [string]$DataDir = ''           # another data folder (holding 7952987A) for this label; the real data\ is then never touched
+    [string]$DataDir = '',          # another data folder (holding 7952987A) for this label; the real data\ is then never touched
+    [int[]]$ShotAt = @(5, 6, 7),    # seconds after the spot for the screenshots (later for far views: textures stream in)
+    [int]$Freeze = 8                # world time stopped from 1 s to this many seconds after the spot
 )
 $ErrorActionPreference = 'Stop'
 $bin = $PSScriptRoot
@@ -50,7 +52,6 @@ if ($Walk -gt 0) {
 # Screenshots before the recorded window, with the world's time stopped (LARP_BENCH_FREEZE 1..8 s after
 # the spot: traffic and pedestrians still), so that two runs show the same scene; the camera has not
 # moved yet. Where the walk and the spin end differs run to run, so no shots there.
-$shotAt = @(5, 6, 7)
 foreach ($t in $shotAt) { $lines += "b$t shot" }
 if ($Spin -gt 0) {
     $lines += "b$($Settle + $Walk) stick r $SpinRate 0"
@@ -64,7 +65,7 @@ $envLines = @(
     "LARP_BENCH_WEATHER=$Weather",
     "LARP_FRAME_RATE=$FrameRate",
     'LARP_FRAME_GENERATION=off',
-    'LARP_BENCH_FREEZE=1,8'
+    "LARP_BENCH_FREEZE=1,$Freeze"
 )
 if ($At) { $envLines += "LARP_BENCH_AT=$At" } elseif (-not $Where) { throw '-At x,y,z[,heading] (or -Where to find a spot)' }
 if ($CardTimes) { $envLines += 'LARP_CARD_TIMES=1' }
