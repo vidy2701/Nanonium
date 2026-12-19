@@ -6,9 +6,12 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::time::Duration;
 
 type Bytes = Box<[u8]>;
-const MIN: usize = 512 << 10;
+// Nanonium 7.5: smaller reads pooled too, and a deeper stock, so a burst of new textures
+// (hundreds of reads in one frame when driving into a new area) lands in memory already
+// touched instead of fresh pages (play logs: 20,000-80,000 page faults in a hitch frame).
+const MIN: usize = 128 << 10;
 const MAX: usize = 8 << 20;
-const LIMIT: usize = 64 << 20;
+const LIMIT: usize = 192 << 20;
 const BURST_SIZE: usize = 4 << 20;
 const BURST_COUNT: usize = 4;
 // The pool holds at most LIMIT, so it only steps aside near exhaustion. A
@@ -70,13 +73,13 @@ fn pool() -> Option<&'static Pool> {
     POOL.get_or_init(|| {
         let stock = Arc::new(Mutex::new(Stock::default()));
         let worker = stock.clone();
-        let (tx, rx) = mpsc::sync_channel(32);
+        let (tx, rx) = mpsc::sync_channel(128);
         std::thread::Builder::new()
             .name("larp-mip-zero".into())
             .spawn(move || {
                 let mut cold = true;
                 loop {
-                    match rx.recv_timeout(Duration::from_secs(5)) {
+                    match rx.recv_timeout(Duration::from_secs(30)) {
                         Ok(bytes) => {
                             let room = crate::host::host_ram_ok()
                                 && crate::host::available_commit_headroom()

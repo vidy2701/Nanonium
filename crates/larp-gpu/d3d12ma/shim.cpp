@@ -427,6 +427,35 @@ extern "C" void larp_d3d12ma_blocks(Heaps* heaps, UINT64* count, UINT64* bytes, 
     }
 }
 
+// Nanonium 7.5: heaps made ahead. Arriving in a new area places 300-950 textures in one frame (bench and play
+// logs, 2026-12-19), and each pool heap the allocator has to make there is a kernel allocation on the placing
+// thread (1.5-5 ms each) with paging work the card then waits behind (40-185 ms frames). Here a worker keeps
+// `want` empty heaps in pool `index`: it takes whole-heap pieces of raw memory, which only an empty heap can give
+// (making new ones where there are too few), and gives them back at once, leaving the heaps empty and kept (the
+// pool's spares must be at least `want`). Returns how many heaps were empty before.
+extern "C" UINT64 larp_d3d12ma_ahead(Heaps* heaps, UINT64 index, UINT64 want) {
+    if (index >= 5) return 0;
+    D3D12MA::Pool* pool = heaps->pools[index];
+    UINT64 empty = pool->GetEmptyBlockCount();
+    if (empty >= want) return empty;
+    UINT64 n = want > 16 ? 16 : want;
+    D3D12MA::Allocation* taken[16] = {};
+    guarded([&]() -> HRESULT {
+        D3D12MA::ALLOCATION_DESC a = {};
+        a.CustomPool = pool;
+        D3D12_RESOURCE_ALLOCATION_INFO info = {};
+        info.SizeInBytes = heaps->sizes[index];
+        info.Alignment = D3D12_DEFAULT_RESOURCE_PLACEMENT_ALIGNMENT;
+        for (UINT64 i = 0; i < n; ++i) {
+            if (FAILED(heaps->allocator->AllocateMemory(&a, &info, &taken[i]))) break;
+        }
+        for (UINT64 i = 0; i < n; ++i)
+            if (taken[i]) taken[i]->Release();
+        return S_OK;
+    });
+    return empty;
+}
+
 // How many empty heaps each pool keeps instead of giving them back to the driver (the number is
 // `crate::cardmem`'s word); the empty heaps of a pool past `count` go back now. A heap given back
 // the moment it empties had a late read of the title's land in its range.

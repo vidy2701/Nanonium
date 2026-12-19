@@ -1959,8 +1959,10 @@ pub(crate) fn copy_into_block(
     // otherwise so prior GPU writes (and DCC on AMD) are visible to
     // `CopyTextureRegion`. Layer-owned textures (`rest().is_some()`) are
     // transitioned by `uses` via `own_use`.
+    // Nanonium 7.6 (ThanosV6.2.0's phone photo fix): the layout where the copy stands, with this list's own
+    // earlier write of the texture counted (`HostList::layout_for_copy`).
     let bracket = if copy.rest().is_none() {
-        list.layout_of_now(&copy, subresource)
+        list.layout_for_copy(&copy, subresource)
             .filter(|&l| !crate::barriers::holds(l, crate::barriers::ACCESS_COPY_SOURCE))
             .map(|l| crate::barriers::around(texture, [subresource, 0, 0, 0, 0, 0], l, crate::barriers::ACCESS_COPY_SOURCE))
     } else {
@@ -1970,7 +1972,11 @@ pub(crate) fn copy_into_block(
     if crate::texture::title_written(texture) {
         crate::texture::used(resource);
     }
-    uses(list, resource, COPY_SOURCE);
+    // The list's last write use stays where the bracket moves out of a write layout and back, so a second copy
+    // in the same list still finds the true layout (ThanosV6.2.0).
+    if copy.rest().is_some() || bracket.is_none() || list.last_use(&copy).is_none() {
+        uses(list, resource, COPY_SOURCE);
+    }
     #[cfg(feature = "diagnostics")]
     list.note_op(|| format!("copy of {resource:?} sub {subresource} into a readback item's block"));
     if let Some([to_barrier, _]) = bracket {

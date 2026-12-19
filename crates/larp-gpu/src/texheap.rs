@@ -66,6 +66,7 @@ unsafe extern "C" {
         texture: *mut *mut c_void,
         bytes: *mut u64,
     ) -> HRESULT;
+    fn larp_d3d12ma_ahead(heaps: *mut c_void, index: u64, want: u64) -> u64;
     fn larp_d3d12ma_create(device: *mut c_void, adapter: *mut c_void, block: u64, heaps: *mut *mut c_void) -> HRESULT;
     fn larp_d3d12ma_info_cache(on: i32);
     fn larp_d3d12ma_texture(
@@ -213,9 +214,11 @@ pub(crate) fn texture(
     state: D3D12_RESOURCE_STATES,
 ) -> Option<ID3D12Resource> {
     let allocator = allocator(host)?;
+    heaps_ahead();
     let mut texture = std::ptr::null_mut();
     let (mut bytes, mut how, mut saved) = (0u64, 0u32, 0u64);
     let grow = crate::cardmem::may_grow(block_size(host));
+    let placing = std::time::Instant::now();
     // SAFETY: the allocator and the device are live; `desc` is a whole
     // description the caller holds; the out pointers are ours.
     let made = unsafe {
@@ -231,6 +234,10 @@ pub(crate) fn texture(
             &mut saved,
         )
     };
+    let placed_us = placing.elapsed().as_micros() as u64;
+    crate::hitch::add(crate::hitch::K::Placed, 1);
+    crate::hitch::add(crate::hitch::K::PlacedUs, placed_us);
+    crate::hitch::most(crate::hitch::K::PlacedMostUs, placed_us);
     if made.is_err() || texture.is_null() {
         static SAID: std::sync::Once = std::sync::Once::new();
         SAID.call_once(|| {
@@ -284,6 +291,48 @@ pub(crate) fn blocks() -> Option<[u64; 4]> {
         larp_d3d12ma_bytes(allocator.0, &mut all, &mut taken);
     }
     Some([count, pooled, all, spare])
+}
+
+/// Nanonium 7.5: empty heaps kept ready ahead in each pool for textures that are no targets
+/// (`LARP_TEXTURE_HEAPS_AHEAD`, 0-8, default 0: off), made on a worker while the card has room, so a burst of
+/// textures in a new area takes heaps that are there instead of making them on the placing thread. Pools 0, 2, 3
+/// and 4 (`d3d12ma/shim.cpp`); render targets (pool 1) are made rarely and stay as they were.
+fn heaps_ahead() -> u64 {
+    static N: OnceLock<u64> = OnceLock::new();
+    *N.get_or_init(|| {
+        let n = std::env::var("LARP_TEXTURE_HEAPS_AHEAD").ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(0).min(8);
+        tracing::info!(
+            "placed textures: {n} empty heaps kept ready ahead in each texture pool while the card has room \
+             (LARP_TEXTURE_HEAPS_AHEAD; 0 is off)"
+        );
+        if n > 0 {
+            let _ = std::thread::Builder::new().name("larp-heaps-ahead".into()).spawn(move || ahead_worker(n));
+        }
+        n
+    })
+}
+
+fn ahead_worker(n: u64) {
+    let mut made_total = 0u64;
+    let mut last_said = std::time::Instant::now();
+    loop {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        let Some(allocator) = ALLOCATOR.get() else { continue };
+        // Only while the card is under its target (the spares are then kept: `crate::cardmem::spare_blocks`).
+        if !crate::cardmem::figures().is_some_and(|f| f.used <= f.target()) {
+            continue;
+        }
+        for index in [2u64, 0, 3, 4] {
+            // SAFETY: the allocator is live for the run.
+            let before = unsafe { larp_d3d12ma_ahead(allocator.0, index, n) };
+            made_total += n.saturating_sub(before);
+        }
+        if last_said.elapsed().as_secs() >= 30 && made_total > 0 {
+            tracing::info!("placed textures: heaps made ahead in the last 30 s, up to {made_total}");
+            made_total = 0;
+            last_said = std::time::Instant::now();
+        }
+    }
 }
 
 /// Says how many empty heaps each of the pools keeps; the empty ones past

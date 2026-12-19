@@ -595,6 +595,31 @@ pub fn card_written(resource: usize) -> bool {
         && crate::resource::host_copy(this).is_some()
 }
 
+/// Whether `resource` is a resource object of ours (the photo log's filter).
+pub fn is_resource_object(resource: usize) -> bool {
+    crate::resource::is_resource(resource as crate::object::This)
+}
+
+/// Nanonium 7.5: why [`card_written`] answers as it does, for the log (the phone camera's photo came out black;
+/// its readback item takes one path or the other on this answer).
+pub fn card_written_why(resource: usize) -> String {
+    let this = resource as crate::object::This;
+    if !crate::resource::is_resource(this) {
+        return "not a resource object of ours".into();
+    }
+    let Some((_, desc)) = crate::resource::texture_memory(this) else {
+        return "no console memory (at a handle)".into();
+    };
+    format!(
+        "depth {}, samples {}, title fills {}, host wrote {}, host copy {}",
+        desc.flags() & 0x2 != 0,
+        desc.samples(),
+        crate::resource::title_fills(this),
+        crate::resource::host_wrote(this),
+        crate::resource::host_copy(this).is_some()
+    )
+}
+
 /// A block for an item over card-written texture `resource`
 /// ([`card_written`]) of the title's level `level` and slice `slice`,
 /// rows at the item's pitch `pitch`, at least `size` bytes: its address.

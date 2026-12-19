@@ -6787,11 +6787,16 @@ impl<'a> Lower<'a> {
                 return self.s.m.select(c, z, zero, m);
             }
         }
+        // Nanonium: `min(|a|, |b|) == 0` in place of `a == 0 || b == 0`, the same test for
+        // every value (FMin takes the number where one source is NaN, so a NaN beside a 0
+        // still gives 0, and two NaNs give no 0), in one compare: no lane-mask OR, and one
+        // instruction less a product on RDNA (measured with the AMD compiler, gfx1101).
         let m = self.s.m.bin(c, Bin::Mul, a, b);
         let zero = self.s.m.f32(0);
-        let az = self.s.m.cmp(c, pred::OEQ, a, zero);
-        let bz = self.s.m.cmp(c, pred::OEQ, b, zero);
-        let z = self.s.m.bin(c, Bin::Or, az, bz);
+        let aa = self.unary(6, a);
+        let ba = self.unary(6, b);
+        let least = self.binary(36, aa, ba);
+        let z = self.s.m.cmp(c, pred::OEQ, least, zero);
         self.s.m.select(c, z, zero, m)
     }
 

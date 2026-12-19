@@ -7,7 +7,7 @@
 A Radeon build of larp. 45.9 fps at full Series X quality on an RX 7800 XT, with no frame generation.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/Nanonium-1.0-7B208F)
+![Version](https://img.shields.io/badge/Nanonium-1.1-7B208F)
 ![Platform](https://img.shields.io/badge/Windows-10%2F11%20x64-0078D6)
 
 </div>
@@ -55,15 +55,26 @@ I also ran a stress session: 13 minutes of deliberate chaos around the city, the
 
 Rig: Ryzen 7 7800X3D, Radeon RX 7800 XT 16 GB, 32 GB DDR5-6000, Windows 11 25H2 (build 26200), Adrenalin 26.12.1, 1080p, Series X profile, every graphics setting at its Series X default, frame generation off.
 
+## New in 1.1
+
+- **Busy-scene governor** (launcher: Tuning, Smoothness; off until you switch it on). Full detail while your frames hold 45 fps. When a street gets too heavy, it draws distant objects a little nearer in, a step at a time, then brings them back. In the busiest downtown street I could find (3 runs each, paced at 45): **41.1 to 43.3 fps, 1% lows 34.1 to 36.6, frame-to-frame jumps 1.34 to 0.84 ms**. Screenshots of that street at full and reduced distance look the same up close. It aims at 45 fps, so switch it on only if your card holds about 45 in most places.
+- **Shader translator fix** for a multiply the game's compute shaders use a lot: fewer instructions in the two heaviest shaders. At the benchmark spot the 1% low went 37.7 to 38.7 and the worst frame 29.8 to 34.3 ms.
+- **Black phone photos** taken for missions: a fix ported from Thanos larp 6.2, which copies the photo only once the game has finished drawing it. Not yet confirmed in game on my PC; tell me in an issue if a mission photo still comes out black. Photos already saved black stay black.
+- **Launcher 1.1**: frame generation and motion blur switches, a 60-second "what reaches your screen" capture (needs PresentMon), and the save copies, file repair and verified updates from launcher 1.0.
+- Better hitch logs: each long frame now says how many textures were created in it and how long that took.
+
+> [!WARNING]
+> **Nanonium will never ask you to paste a command into PowerShell, Command Prompt or the Run box (Win+R).** People have been posting fake "fixes" like that under issues in larp-family repos, written to match your exact GPU and error, that install malware. Fixes only ever come as releases on this page. The launcher downloads updates only from this repo's Releases and checks their SHA-256. If you see a comment like that here, don't run it, and report it.
+
 ## Install
 
-1. **Download** `Nanonium-1.0.zip` from [Releases](https://github.com/vidy2701/Nanonium/releases).
+1. **Download** `Nanonium-1.1.zip` from [Releases](https://github.com/vidy2701/Nanonium/releases).
 2. **Unzip it** anywhere you like (right-click → Extract All), keeping the folders as they are.
 3. **Open `Nanonium Launcher.exe`.** Windows may say "Windows protected your PC", because the exe isn't code-signed. Click **More info → Run anyway**.
 4. **Press PLAY.** The first time, a window asks where your game is. Open your game folder (the one with `game_scarlett_master.exe`) in File Explorer, click the address bar, copy the path, paste it into the window and press Enter.
 5. **Press PLAY again.** The first start builds your shader cache, which takes a few minutes. After that it starts quickly.
 
-Your saves and settings live in `data\7952987A` inside the Nanonium folder, so back that up. To check the download, run `certutil -hashfile Nanonium-1.0.zip SHA256` in a command prompt and compare it with `SHA256SUMS.txt`. Everything in the zip is built from the `v1.0.0` tag, plus the third-party runtime files listed in `THIRD-PARTY-NOTICES.txt`.
+Your saves and settings live in `data\7952987A` inside the Nanonium folder, so back that up. To check the download, run `certutil -hashfile Nanonium-1.1.zip SHA256` in a command prompt and compare it with `SHA256SUMS.txt`. Everything in the zip is built from the `v1.1.0` tag, plus the third-party runtime files listed in `THIRD-PARTY-NOTICES.txt`.
 
 Rather build it yourself? See [Build from source](#build-from-source).
 
@@ -124,6 +135,10 @@ A scripted benchmark (`tools/nanonium/bench/bench.ps1`) that loads a save at a f
 | Reflections / GI / RT shadows at low | +0.2 / +1.4 / +0.5 fps |
 | Series S mode | 48.0 fps. Only +2.4 |
 | Rewriting the heaviest shaders | Not worth it. About 1,400 pipelines a frame and the biggest is 3.6% of it |
+| Pacing texture uploads to cut arrival hitches | 7 to 10 hitches per downtown arrival. Worse |
+| Texture memory blocks made ahead | No change in hitches |
+| Texture detail one level down | Burst data 1,900 to 650 MB, hitches 7.3 vs 7.7. The count of objects matters, not their size |
+| Governor also trimming grass and clutter | No fps gain, and it changed settings mid-fight. Off |
 
 The last three rows tell the real story. On this card the frame is limited by the sheer amount of geometry and compute the game pushes, not by resolution or ray tracing. Dropping to Series S, which cuts resolution and settings hard, buys 2.4 fps. So I kept every setting at Series X and went after smoothness instead.
 
@@ -143,14 +158,14 @@ The last three rows tell the real story. On this card the frame is limited by th
 
 ## The launcher
 
-`tools/nanonium-launcher` builds a small Windows launcher. It needs no install, just the .NET Framework that ships with Windows. Release 1.0 ships launcher 0.3; the source here is launcher 1.0, which comes in the 1.1 release.
+`tools/nanonium-launcher` builds a small Windows launcher. It needs no install, just the .NET Framework that ships with Windows. Release 1.1 ships launcher 1.1.
 
 - **Home**: PLAY, your last session's numbers, and anything that needs a look (a crash, an update)
-- **Tuning**: profiles, every switch as a toggle with what it measured, frame pacing, Series X or S
+- **Tuning**: profiles, every switch as a toggle with what it measured, frame pacing, Series X or S, and Smoothness (frame generation, motion blur, the busy-scene governor, diagnostics recording)
 - **Display and Graphics**: every row of the game's settings file, grouped and searchable
 - **Saves**: a copy of your saves before every PLAY (the newest 10 kept), your own named copies, one-click restore that copies what's there first, zip import and export
 - **Versions**: checks every file against the release's SHA-256 and repairs damaged ones; installs a new release from GitHub only after checking its SHA-256, keeps any script you changed (the new one goes beside it as `.new`), and keeps the replaced files so **Go back** undoes the update
-- **Performance**: the scripted benchmark and every play session's numbers
+- **Performance**: the scripted benchmark, every play session's numbers, and a 60-second capture of what reaches your screen
 - **My PC**: your card, video memory, RAM, Windows build and AVX2, what each means for Nanonium, and suggestions that change nothing until you press Apply
 - **Help**: a problem report zip with your Windows user and PC names taken out, a pre-filled GitHub issue, and a one-time **safe start** after a crash that changes nothing of yours
 
@@ -187,15 +202,18 @@ Numbers are from one rig. Your card will land somewhere else, so run the benchma
 
 ## Roadmap
 
-### 1.1: smoothness where it matters
-- A driving benchmark. The fixed spot can't show streaming and traversal hitches. A scripted drive through the city will, and every change will be judged on it too.
-- Hitch hunting. A diagnostic build now names what makes each big memory burst: at a save load or a teleport the layer makes 1 to 2.7 GB of objects in a few seconds, with stalls of 0.3 to 2 seconds. Those land while the world loads; the drive data will show which ones reach real play.
-- Automatic pacing rate. Instead of picking 45 by hand, measure what your card holds in the first minute and pace a little under it.
-- Native shader translation against the shader-replace pack, measured on Radeon (another fork dropped its pack after native got faster on NVIDIA).
-- A profile-guided build (another fork measured +6% from one) and logging off the frame thread.
-- Launcher 1.0 (above).
+### Done in 1.1
+- The busy-scene governor, the translator fix, launcher 1.1 and the photo fix (above).
+- Hitch hunting, first round: arriving in a new area makes thousands of GPU objects in a few seconds and the card waits on Windows and the driver to set them up. Three fixes tested and dropped (table above).
 
-### 1.2: more Radeon cards
+### 1.2: next
+- The governor aims at your own frame-rate cap instead of a fixed 45.
+- Arrival hitches, second round: reusing textures of the same shape instead of making new ones.
+- A driving benchmark, so streaming hitches are judged on a drive, not only at a fixed spot.
+- Busy-city CPU paths from other forks, kept only if the downtown benchmark says so.
+- Automatic button prompts that follow your controller.
+
+### Later: more Radeon cards
 - RX 6000 and RX 9000 results from people running it (send yours), and fixes for whatever they turn up.
 - RX 9000 paths checked on real hardware. The wave32 and copy-queue switches turn on for RDNA 4 automatically, but haven't been measured by me.
 
@@ -226,6 +244,7 @@ Code I've ported in:
 - larpslop, fold-sends (in earlier private builds; upstream's coalesced sends do this now)
 - bandaid, libdeflate inflate (in earlier private builds)
 - larp-more-better 0.6.0, the static and smooth frame pacers
+- Thanos larp 6.2 (Thanontos and TheDoc), the phone photo fix
 
 I've also read through vodka-rdna, VODKA 0.6 and 0.7, larp-amd, GhostX, jaxe, Thanos larp and larp-refined. Their changelogs and numbers shaped what I tried next.
 

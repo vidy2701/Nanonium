@@ -5,10 +5,10 @@ labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: Please check the troubleshooting guide first. Never attach game files.
+      value: Please check the troubleshooting guide first. Never attach game files. Nanonium never asks anyone to paste commands into PowerShell, Command Prompt or Win+R. Fixes only come as releases. Report any comment that asks you to.
   - type: input
     id: version
-    attributes: { label: Nanonium version, placeholder: "1.0" }
+    attributes: { label: Nanonium version, placeholder: "1.1" }
     validations: { required: true }
   - type: input
     id: gpu

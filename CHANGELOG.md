@@ -2,6 +2,21 @@
 
 Measurements are from the reference PC in the [README](README.md#the-numbers): RX 7800 XT, Ryzen 7 7800X3D, Windows 11 25H2, 1080p, Series X settings, no frame generation, 3 scripted runs per setup.
 
+## Nanonium 1.1 (2026-12-19)
+
+**Added**
+- Busy-scene governor (`LARP_LOD_GOVERNOR=<fps>`, `LARP_LOD_GOVERNOR_MIN`; launcher switch, off by default): object detail distance follows the card's work per frame, measured from idle time on both host queues every 2 s, stepping down while over budget and back up after two light windows. Busiest downtown street, paced at 45, 3 runs each: 41.1 to 43.3 fps, 1% low 34.1 to 36.6, median frame-to-frame jump 1.34 to 0.84 ms.
+- Black mission phone photos: a readback copy takes the texture's layout from this list's own earlier write of it (ported from Thanos larp 6.2's `layout_for_copy`). Awaiting confirmation in game.
+- Launcher 1.1: frame generation (FSR 2x) and motion blur switches, diagnostics recording, PresentMon screen capture with a plain-words verdict, the build name read from the exe.
+- Hitch lines name textures placed per frame, the time placing them and the longest placement. A log line per new kind of readback item.
+
+**Changed**
+- Shader translator: the legacy multiply's exact path tests `min(|a|,|b|) == 0`. Benchmark spot: 1% low 37.7 to 38.7, worst frame 29.8 to 34.3 ms.
+- Deeper pre-cleared memory stock for texture reads (128 KiB and up, 192 MiB).
+
+**Tested and left off**
+- Texture upload pacing (`LARP_MIP_FRAME_MB`), texture heaps made ahead (`LARP_TEXTURE_HEAPS_AHEAD`), and the governor's grass and clutter stage (`LARP_LOD_GOVERNOR_CLUTTER_MIN`): no gain, or worse, on the downtown benchmark. In the code for study, off unless set.
+
 ## Nanonium 1.0 (2026-12-17)
 
 First public release, on the Sousa larp 1.3.2 (rc.6) base.

@@ -44,6 +44,7 @@ namespace Nanonium
         public string Data { get { return Path.Combine(Root, "data", "7952987A"); } }
         public string SettingsIni { get { return Path.Combine(Data, "settings.ini"); } }
         public string Logs { get { return Path.Combine(Root, "logs"); } }
+        public string Frames { get { return Path.Combine(Root, "logs", "frames"); } }
         public string State { get { return Path.Combine(Root, "launcher"); } }
         public string StateIni { get { return Path.Combine(State, "launcher.ini"); } }
         public string EnvFile { get { return Path.Combine(State, "switches.env"); } }
@@ -87,11 +88,31 @@ namespace Nanonium
             return new Install(here);
         }
 
-        // The build the layer names in its log ("build Nanonium 7.0 (...)"), newest log first.
+        // The build bin\larp-nanonium.exe names itself (its LARP_BUILD tag, "Nanonium 7.3 ..."), read from the exe
+        // (kept until the exe changes); else the newest log's "build Nanonium x.y (" line.
+        static string exeBuild, exeBuildStamp;
         public string BuildName
         {
             get
             {
+                try
+                {
+                    if (File.Exists(Exe))
+                    {
+                        var fi = new FileInfo(Exe);
+                        string stamp = fi.Length + "@" + fi.LastWriteTimeUtc.Ticks;
+                        if (exeBuildStamp != stamp)
+                        {
+                            exeBuildStamp = stamp; exeBuild = null;
+                            var bytes = File.ReadAllBytes(Exe);
+                            var text = System.Text.Encoding.ASCII.GetString(bytes);
+                            var mx = new System.Text.RegularExpressions.Regex(@"Nanonium [0-9]+\.[0-9]+").Match(text);
+                            if (mx.Success) exeBuild = mx.Value;
+                        }
+                        if (exeBuild != null) return exeBuild;
+                    }
+                }
+                catch { }
                 try
                 {
                     var rx = new System.Text.RegularExpressions.Regex(@"build (Nanonium [0-9]+\.[0-9]+) \(");
@@ -181,6 +202,9 @@ namespace Nanonium
         public bool SeriesS;
         public string BenchSpot = "-2364.97,-5529.35,3.17";
         public string Pacing = "Cap";
+        public string FrameGen = "Off";    // 1.1: "Off" or "2x" (FSR frame generation; pacing is then left to FSR)
+        public bool Diagnostics;           // 1.1: position every 5 s and the card's time per pass, in the session log
+        public bool Governor;              // 1.1: busy-scene governor (object detail distance down to 0.5 only while frames miss 45)
         public string LastCrash = "";      // v1.0: why the last session ended badly ("" when it ended well)
         public string LastCrashWhen = "";
         public string SkippedUpdate = "";  // a release tag the player said not now to
@@ -196,6 +220,9 @@ namespace Nanonium
             if (d.TryGetValue("series_s", out v)) SeriesS = v == "1";
             if (d.TryGetValue("bench_spot", out v)) BenchSpot = v;
             if (d.TryGetValue("pacing", out v) && Catalog.Pacing.Contains(v)) Pacing = v;
+            if (d.TryGetValue("frame_gen", out v) && (v == "Off" || v == "2x")) FrameGen = v;
+            if (d.TryGetValue("diagnostics", out v)) Diagnostics = v == "1";
+            if (d.TryGetValue("governor", out v)) Governor = v == "1";
             if (d.TryGetValue("last_crash", out v)) LastCrash = v;
             if (d.TryGetValue("last_crash_when", out v)) LastCrashWhen = v;
             if (d.TryGetValue("skipped_update", out v)) SkippedUpdate = v;
@@ -220,6 +247,9 @@ namespace Nanonium
                 { "series_s", SeriesS ? "1" : "0" },
                 { "bench_spot", BenchSpot },
                 { "pacing", Pacing },
+                { "frame_gen", FrameGen },
+                { "diagnostics", Diagnostics ? "1" : "0" },
+                { "governor", Governor ? "1" : "0" },
                 { "last_crash", LastCrash },
                 { "last_crash_when", LastCrashWhen },
                 { "skipped_update", SkippedUpdate },
@@ -256,9 +286,20 @@ namespace Nanonium
                     if (On.Contains(s.Id)) l.AddRange(s.OnLines ?? new[] { s.Id + "=" + s.EnvValue });
                     else if (s.OffLines != null) l.AddRange(s.OffLines);
                 }
-                if (Pacing == "Off") l.Add("LARP_FRAME_PACING=off");
-                else if (Pacing == "Cap") l.Add("LARP_FRAME_PACING=static");
-                else { l.Add("LARP_FRAME_PACING=static"); l.Add("LARP_FRAME_PACING_FPS=" + Pacing); }
+                if (FrameGen == "2x")
+                {
+                    // FSR paces its own generated frames: our pacing would fight it.
+                    l.Add("LARP_FRAME_GENERATION=2x"); l.Add("LARP_FRAME_GENERATOR=fsr"); l.Add("LARP_FRAME_PACING=off");
+                }
+                else
+                {
+                    l.Add("LARP_FRAME_GENERATION=off");
+                    if (Pacing == "Off") l.Add("LARP_FRAME_PACING=off");
+                    else if (Pacing == "Cap") l.Add("LARP_FRAME_PACING=static");
+                    else { l.Add("LARP_FRAME_PACING=static"); l.Add("LARP_FRAME_PACING_FPS=" + Pacing); }
+                }
+                if (Diagnostics) { l.Add("LARP_WHERE=1"); l.Add("LARP_CARD_TIMES=1"); }
+                if (Governor) { l.Add("LARP_LOD_GOVERNOR=45"); l.Add("LARP_LOD_GOVERNOR_MIN=0.5"); }
                 return l;
             }
         }

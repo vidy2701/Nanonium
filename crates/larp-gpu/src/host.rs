@@ -2291,7 +2291,7 @@ static CARD_CLOCK_US: [std::sync::atomic::AtomicU64; 6] = [const { std::sync::at
 static CARD_CLOCK_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 fn card_clock_needed() -> bool {
-    cfg!(feature = "diagnostics") || crate::overlay::shown()
+    cfg!(feature = "diagnostics") || crate::overlay::shown() || crate::governor::enabled()
 }
 
 /// Of the thread that holds the submission lock: the microseconds it has
@@ -9408,7 +9408,7 @@ impl Host {
     /// The card's clock ([`CARD_CLOCK_US`]), made at the first send when
     /// needed (overlay shown or diagnostics).
     fn card_clock(&self) -> Option<&'static CardClock> {
-        if !crate::overlay::perf::shown() {
+        if !crate::overlay::perf::shown() && !crate::governor::enabled() {
             return None;
         }
         static CLOCK: OnceLock<Option<CardClock>> = OnceLock::new();
@@ -10559,7 +10559,9 @@ fn copy_on_graphics() -> bool {
         let _ = unsafe { self.queues[queue].Signal(&clock.fences[queue], state.sent[queue]) };
         if state.idle[queue].take().is_some() {
             if let Some((since, worked_then)) = state.none.take() {
-                CARD_CLOCK_US[0].fetch_add(since.elapsed().as_micros() as u64, Ordering::Relaxed);
+                let idle_us = since.elapsed().as_micros() as u64;
+                CARD_CLOCK_US[0].fetch_add(idle_us, Ordering::Relaxed);
+                crate::governor::idle(idle_us);
                 CARD_CLOCK_US[1].fetch_add(worked().saturating_sub(worked_then), Ordering::Relaxed);
             }
             clock_both(&mut state);
@@ -14187,8 +14189,7 @@ impl HostList {
     }
 
     /// The list's last use of `copy` ([`HostList::uses`]), if it has one:
-    /// for the diagnostics that read a texture inside the list.
-    #[cfg(feature = "diagnostics")]
+    /// for the diagnostics that read a texture inside the list, and for `layout_for_copy`.
     pub(crate) fn last_use(&self, copy: &std::sync::Arc<crate::resource::HostTexture>) -> Option<u32> {
         let named = self.named.lock().unwrap_or_else(|e| e.into_inner());
         named.get(&(std::sync::Arc::as_ptr(copy) as usize)).map(|n| n.last).filter(|&last| last != 0)
@@ -14266,6 +14267,44 @@ impl HostList {
             std::sync::Arc::ptr_eq(held, copy).then_some((*sub, *stated))
         });
         crate::barriers::resolve_subresource_layout(shape, initial, relevant, subresource)
+    }
+
+    /// Nanonium 7.6 (ported from ThanosV6.2.0-Doomsday, GPL-3.0-or-later: the phone photo fix): the layout of
+    /// subresource `subresource` of `copy` where a copy of the layer's stands in this list (`copy_into_block`).
+    /// A title barrier of this list over it gives it; else, when this list already wrote the texture (a render
+    /// target, unordered access, depth, copy or resolve destination), the layout that write needs: the title's
+    /// own move into it may sit in a list submitted ahead of this one, so the layout after the lists submitted so
+    /// far ([`HostTexture::layout_of`]) is stale here and the copy read a texture still in its write layout (the
+    /// player's phone photo came out black). Else the layout after the lists submitted so far.
+    pub(crate) fn layout_for_copy(
+        &self,
+        copy: &std::sync::Arc<crate::resource::HostTexture>,
+        subresource: u32,
+    ) -> Option<u32> {
+        let initial = copy.layout_of(subresource)?;
+        {
+            const UNTOUCHED: u32 = u32::MAX - 1;
+            let shape = copy.shape();
+            let entries = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+            let relevant = entries.iter().filter_map(|(held, sub, stated)| {
+                std::sync::Arc::ptr_eq(held, copy).then_some((*sub, *stated))
+            });
+            if let Some(resolved) = crate::barriers::resolve_subresource_layout(shape, UNTOUCHED, relevant, subresource)
+                && resolved != UNTOUCHED
+            {
+                return Some(resolved);
+            }
+        }
+        const DEPTH: u32 = 0x2;
+        let inferred = match self.last_use(copy) {
+            Some(0x4) => Some(crate::barriers::LAYOUT_RENDER_TARGET),
+            Some(0x8) if copy.flags() & DEPTH == 0 => Some(crate::barriers::LAYOUT_UNORDERED_ACCESS),
+            Some(0x10) => Some(crate::barriers::LAYOUT_DEPTH_STENCIL_WRITE),
+            Some(0x400) => Some(crate::barriers::LAYOUT_COPY_DEST),
+            Some(0x1000) => Some(crate::barriers::LAYOUT_RESOLVE_DEST),
+            _ => None,
+        };
+        Some(inferred.unwrap_or(initial))
     }
 
     /// A texture of the layer's own (`crate::resource::HostTexture::rest`)
@@ -19110,6 +19149,8 @@ pub(crate) fn shown_dpi() -> Option<(u32, u32)> {
 /// why only there.
 pub(crate) fn presented(result: windows::core::HRESULT) {
     crate::overlay::perf::presented();
+    crate::governor::presented();
+    crate::mips::frame_presented();
     if result.0 == 0 {
         return;
     }

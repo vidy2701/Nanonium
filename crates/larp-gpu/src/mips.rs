@@ -598,14 +598,118 @@ fn queue(ops: impl IntoIterator<Item = Op>) {
     }
 }
 
-/// What waits for the submission about to start, in order.
+/// What waits for the submission about to start, in order: with texture pacing on
+/// ([`frame_budget`]), only as much as this frame's budget allows, the rest left
+/// waiting in order for the next frame.
 pub(crate) fn take() -> Vec<Op> {
     if !HAS_OPS.load(std::sync::atomic::Ordering::Acquire) {
         return Vec::new();
     }
     let mut queued = OPS.lock().unwrap_or_else(|e| e.into_inner());
+    if frame_budget().is_some() {
+        return take_paced(&mut queued, usize::MAX);
+    }
     HAS_OPS.store(false, std::sync::atomic::Ordering::Release);
     std::mem::take(&mut *queued)
+}
+
+// Nanonium 7.5: texture-burst pacing (`LARP_MIP_FRAME_MB`). Driving into a new area
+// starts hundreds of texture changes in one frame; their uploads, detiling and copies
+// all went to the card in the next submission, and that frame took 40-60 ms against
+// 22 (play log 2026-12-19: ~40 hitches, each with hundreds to 2,000+ texture reads).
+// With a budget, a frame sends at most that many bytes of new texture data; the rest
+// waits, in order, for the next frame. A texture is shown only by its own `Shows`, which
+// comes after its uploads, so a texture whose uploads wait keeps its old levels a
+// frame or two longer instead of the frame stalling.
+static FRAME_BYTES: AtomicU64 = AtomicU64::new(0);
+static PACE_FRAMES: AtomicU64 = AtomicU64::new(0);
+static PACE_HELD_FRAMES: AtomicU64 = AtomicU64::new(0);
+static PACE_SENT: AtomicU64 = AtomicU64::new(0);
+static PACE_MOST_WAITING: AtomicU64 = AtomicU64::new(0);
+static PACE_HELD_NOW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The bytes of new texture data a frame may send (`LARP_MIP_FRAME_MB`, 4-512; unset, 0
+/// or off: no pacing, every queued op goes with the next submission as before).
+pub(crate) fn frame_budget() -> Option<u64> {
+    static BUDGET: OnceLock<Option<u64>> = OnceLock::new();
+    *BUDGET.get_or_init(|| {
+        let mb = std::env::var("LARP_MIP_FRAME_MB").ok().and_then(|v| v.trim().parse::<u64>().ok()).filter(|&v| v > 0);
+        let budget = mb.map(|v| v.clamp(4, 512) << 20);
+        tracing::info!(
+            budget_mb = budget.map(|b| b >> 20),
+            "texture pacing (LARP_MIP_FRAME_MB): new texture data a frame may send, the rest waits for the next frame"
+        );
+        budget
+    })
+}
+
+/// Roughly what an op costs the card, in bytes moved.
+fn op_bytes(op: &Op) -> u64 {
+    fn size(f: &D3D12_PLACED_SUBRESOURCE_FOOTPRINT) -> u64 {
+        f.Footprint.RowPitch as u64 * f.Footprint.Height as u64 * f.Footprint.Depth.max(1) as u64
+    }
+    match op {
+        Op::Upload { copies, .. } => copies.iter().map(|(_, f)| size(f)).sum(),
+        // Detiled on the card, then copied: twice through.
+        Op::GpuUpload { prepared, .. } => 2 * size(&prepared.footprint),
+        // Levels kept from the texture shown before: card to card, counted by level.
+        Op::Copy { subresources, .. } => subresources.len() as u64 * (64 << 10),
+        Op::Shows { .. } => 0,
+    }
+}
+
+/// The front of `queued` this frame's budget allows (at most `most` ops); the first op
+/// of a frame always goes, so a single large texture still moves. `Shows` cost nothing
+/// and go with the uploads before them.
+fn take_paced(queued: &mut Vec<Op>, most: usize) -> Vec<Op> {
+    let budget = frame_budget().unwrap_or(u64::MAX);
+    let mut used = FRAME_BYTES.load(Relaxed);
+    let mut n = 0;
+    while n < queued.len() && n < most {
+        let cost = op_bytes(&queued[n]);
+        if cost > 0 && used > 0 && used.saturating_add(cost) > budget {
+            break;
+        }
+        used = used.saturating_add(cost);
+        n += 1;
+    }
+    FRAME_BYTES.store(used, Relaxed);
+    let out: Vec<Op> = queued.drain(..n).collect();
+    PACE_SENT.fetch_add(out.iter().map(op_bytes).sum::<u64>(), Relaxed);
+    if queued.is_empty() {
+        HAS_OPS.store(false, std::sync::atomic::Ordering::Release);
+    } else {
+        PACE_HELD_NOW.store(true, Relaxed);
+        let waiting: u64 = queued.iter().map(op_bytes).sum();
+        PACE_MOST_WAITING.fetch_max(waiting, Relaxed);
+    }
+    out
+}
+
+/// A frame was shown: the next frame's budget starts afresh. Every 5 s (at 45 fps) with
+/// pacing on, how often it held texture data back.
+pub(crate) fn frame_presented() {
+    if frame_budget().is_none() {
+        return;
+    }
+    FRAME_BYTES.store(0, Relaxed);
+    if PACE_HELD_NOW.swap(false, Relaxed) {
+        PACE_HELD_FRAMES.fetch_add(1, Relaxed);
+    }
+    let frames = PACE_FRAMES.fetch_add(1, Relaxed) + 1;
+    if frames % 225 == 0 {
+        let held = PACE_HELD_FRAMES.swap(0, Relaxed);
+        let sent = PACE_SENT.swap(0, Relaxed);
+        let most = PACE_MOST_WAITING.swap(0, Relaxed);
+        if held > 0 || sent > 0 {
+            tracing::info!(
+                "texture pacing: last 225 frames sent {:.1} MB of new texture data; held some back in {} frames, at most {:.1} MB waiting",
+                sent as f64 / 1048576.0,
+                held,
+                most as f64 / 1048576.0
+            );
+        }
+    }
 }
 
 /// The textures the first `most` of what waits name, left waiting: for the
@@ -633,6 +737,9 @@ pub(crate) fn take_some(most: usize) -> Vec<Op> {
         return Vec::new();
     }
     let mut queued = OPS.lock().unwrap_or_else(|e| e.into_inner());
+    if frame_budget().is_some() {
+        return take_paced(&mut queued, most);
+    }
     let n = queued.len().min(most);
     let out = queued.drain(..n).collect();
     if queued.is_empty() {

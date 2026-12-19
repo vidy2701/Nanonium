@@ -1296,7 +1296,12 @@ fn lod_say(said: &AtomicU8) -> bool {
 /// the next frame; from a thread's loop when that condition is not watched
 /// (no hook of it in this build).
 pub fn lod_scale_once() {
-    let want = LOD_WANT.load(Ordering::Relaxed);
+    let mut want = LOD_WANT.load(Ordering::Relaxed);
+    // Nanonium 1.1: the busy-scene governor's scale, times the value set (the title's own is 1.0).
+    if let Some(scale) = larp_gpu::governor::lod_scale() {
+        let base = if want == 0 { 1.0 } else { f32::from_bits(want) };
+        want = (base * scale).clamp(0.15, 4.0).to_bits();
+    }
     let Some(was) = lod_hold(want, LOD_SCALE_AT.load(Ordering::Relaxed)) else {
         return;
     };
@@ -1601,6 +1606,39 @@ unsafe fn apply_draw_scale(block: *mut u8, opts: &[Opt], scale: Option<f64>) {
     }
 }
 
+/// Nanonium 7.5: the busy-scene governor's grass and small-clutter scale last handed to the title (f32 bits;
+/// 0: none, the title's own values).
+static CLUTTER_APPLIED: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// The governor's clutter scale as bits to hand over (0: none or full).
+fn clutter_wanted() -> u32 {
+    match larp_gpu::governor::clutter_scale() {
+        Some(c) if c < 1.0 => c.to_bits(),
+        _ => 0,
+    }
+}
+
+/// Writes grass detail and small-object culling into `block` at the draw distance scale set times the governor's
+/// clutter scale (`bits`, 0: none), each unless a raw value of it is set. The object detail distance is the LOD
+/// hold's ([`lod_scale_once`]), not written here.
+///
+/// # Safety
+/// `block` must be a writable settings block of [`BLOCK_SIZE`] bytes.
+unsafe fn apply_clutter(block: *mut u8, opts: &[Opt], bits: u32) {
+    if bits == 0 {
+        return;
+    }
+    let scale = draw_scale_value(opts).unwrap_or(1.0) * f32::from_bits(bits) as f64;
+    for o in opts {
+        if !matches!(o.def.key, "grass_lod" | "small_cull_threshold") || o.written().is_some() {
+            continue;
+        }
+        let Some(base) = o.title else { continue };
+        // SAFETY: the caller's block.
+        unsafe { put(block, o.def.target, scaled_draw_value(o.def.key, base, scale)) };
+    }
+}
+
 pub unsafe fn applying(block: *mut u8) {
     let mut guard = state();
     let Some(s) = guard.as_mut() else { return };
@@ -1651,6 +1689,8 @@ pub unsafe fn applying(block: *mut u8) {
     if let Some(scale) = draw_scale {
         // SAFETY: the caller's block is writable and BLOCK_SIZE bytes.
         unsafe { apply_draw_scale(block, &s.opts, Some(scale)) };
+        // SAFETY: as above.
+        unsafe { apply_clutter(block, &s.opts, CLUTTER_APPLIED.load(Ordering::Relaxed)) };
         if first {
             ours.push(format!("draw_scale {}%", (scale * 100.0).round() as u32));
         }
@@ -1712,7 +1752,9 @@ pub unsafe fn asking(manager: usize) {
     lod_scale_once();
     #[cfg(feature = "diagnostics")]
     count::asked();
-    if !QUEUED.load(Ordering::Acquire) {
+    let clutter = clutter_wanted();
+    let clutter_changed = clutter != CLUTTER_APPLIED.load(Ordering::Relaxed);
+    if !QUEUED.load(Ordering::Acquire) && !clutter_changed {
         return;
     }
     #[cfg(feature = "diagnostics")]
@@ -1760,10 +1802,18 @@ pub unsafe fn asking(manager: usize) {
             }
         }
     }
-    if recalc_draw_scale {
+    if recalc_draw_scale || clutter_changed {
         let scale = draw_scale_value(&s.opts);
         // SAFETY: our copy, BLOCK_SIZE bytes.
         unsafe { apply_draw_scale(block, &s.opts, scale) };
+        // SAFETY: as above.
+        unsafe { apply_clutter(block, &s.opts, clutter) };
+        if clutter_changed {
+            given.push(format!(
+                "governor clutter={}",
+                if clutter == 0 { 1.0 } else { f32::from_bits(clutter) }
+            ));
+        }
     }
     lod_want(lod_want_value(&s.opts));
     QUEUED.store(false, Ordering::Release);
@@ -1780,6 +1830,9 @@ pub unsafe fn asking(manager: usize) {
             std::mem::transmute(*((vtable + m.set_slot) as *const usize));
         set(manager, block as usize)
     };
+    if clutter_changed {
+        CLUTTER_APPLIED.store(clutter, Ordering::Relaxed);
+    }
     #[cfg(feature = "diagnostics")]
     count::given(changed & 1 != 0);
     println!(

@@ -8,4 +8,4 @@ export CXXFLAGS_x86_64_pc_windows_msvc="$CFLAGS_x86_64_pc_windows_msvc"
 export RUSTFLAGS="-C target-cpu=x86-64-v3 -Lnative=$XWIN/crt/lib/x86_64 -Lnative=$XWIN/sdk/lib/um/x86_64 -Lnative=$XWIN/sdk/lib/ucrt/x86_64"
 export DXC=/opt/dxc/bin/dxc
 export LD_LIBRARY_PATH=/opt/dxc/lib:$LD_LIBRARY_PATH
-export LARP_BUILD="Nanonium 1.0"
+export LARP_BUILD="Nanonium 1.1"

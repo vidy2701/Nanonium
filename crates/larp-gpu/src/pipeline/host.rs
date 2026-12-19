@@ -959,6 +959,7 @@ impl HostPipeline {
                 }
             };
             tracing::trace!(?shaders, "host pipeline: made");
+            log_dxil_name("compute", dxil(0), &shaders);
             crate::host::name(&pso, || format!("{shaders:?}"));
             return Some(HostPipeline {
                 compute: true,
@@ -1156,6 +1157,9 @@ impl HostPipeline {
             }
         };
         tracing::trace!(?shaders, "host pipeline: made");
+        for i in 0..stages.len() {
+            log_dxil_name(stages[i].0.stage, dxil(i), &shaders);
+        }
         crate::host::name(&pso, || format!("{shaders:?}"));
         tracing::trace!(
             ?shaders,
@@ -1875,4 +1879,17 @@ mod quad_mask_tests {
         // Topology undefined and no depth format: not prewarmed.
         assert!(!GraphicsState::default().takes_quad_mask());
     }
+}
+
+/// Nanonium (`LARP_LOG_DXIL_NAMES=1`): one line per host pipeline made, giving the D3D12 container hash of its
+/// translated code (the "API shader hash" the Radeon GPU Profiler shows) and the title's shaders, so a slow
+/// shader found in a capture can be traced back to the title's program.
+fn log_dxil_name(kind: &str, dxil: &[u8], shaders: &impl std::fmt::Debug) {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if !*ON.get_or_init(|| std::env::var("LARP_LOG_DXIL_NAMES").is_ok_and(|v| v.trim() == "1")) {
+        return;
+    }
+    let Some(hash) = dxil.get(4..20) else { return };
+    let hex: String = hash.iter().map(|b| format!("{b:02X}")).collect();
+    tracing::info!("dxil names: {kind} 0x{hex} is {shaders:?}");
 }

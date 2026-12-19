@@ -111,6 +111,7 @@ mod halves;
 pub mod hdr;
 pub(crate) mod hudless;
 mod display_awake;
+pub mod governor;
 mod host;
 pub mod nvapi;
 mod indirect;

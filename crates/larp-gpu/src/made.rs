@@ -20,6 +20,9 @@ type Site = (&'static str, &'static Location<'static>);
 
 static MADE: Mutex<Option<HashMap<Site, (u64, u64)>>> = Mutex::new(None);
 
+/// What one meter window must make to be named at info level (see `log`).
+const BURST_BYTES: u64 = 256 << 20;
+
 /// One host object of kind `what`, `bytes` long, was made for the caller of
 /// the function this is called in (which is `#[track_caller]`).
 #[track_caller]
@@ -51,6 +54,18 @@ pub(crate) fn log(frames: f64) {
             format!("{what} at {} {:.2} ({:.0} KiB each)", short(at), *n as f64 / frames, *b as f64 / (*n).max(1) as f64 / 1024.0)
         })
         .collect();
+    // A burst (a quarter of a GiB or more made in one meter window, as at load-in or a new area):
+    // named in every build, biggest first, so the stalls it brings can be traced to their maker.
+    if bytes >= BURST_BYTES {
+        let mut by_bytes = sites.clone();
+        by_bytes.sort_by_key(|&(_, (_, b))| std::cmp::Reverse(b));
+        let top: Vec<String> = by_bytes
+            .iter()
+            .take(8)
+            .map(|((what, at), (n, b))| format!("{what} at {} x{n} {:.1} MB", short(at), *b as f64 / 1e6))
+            .collect();
+        tracing::info!("host objects: a burst of {:.0} MB in {all} objects this window, biggest makers: {}", bytes as f64 / 1e6, top.join(", "));
+    }
     let [placed, given, lost, heaps, released] = crate::heaps::counts();
     tracing::debug!(
         "host objects made a frame: {:.1} ({:.2} MB) at {} places: {}; buffers placed in heaps of ours since the start: \

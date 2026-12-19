@@ -21,7 +21,7 @@ namespace Nanonium
 {
     public class MainWindow : Window
     {
-        public const string LauncherVersion = "1.0";
+        public const string LauncherVersion = "1.1";
 
         readonly Install install;
         readonly LauncherState state;
@@ -157,6 +157,8 @@ namespace Nanonium
                 b.MouseEnter += (s, e) => b.Background = danger ? new SolidColorBrush(Color.FromRgb(0xC4, 0x2B, 0x3C)) : Ui.CardHi;
                 b.MouseLeave += (s, e) => b.Background = Brushes.Transparent;
                 b.MouseLeftButtonDown += (s, e) => e.Handled = true;
+                // Handled here, so the bar's drag below does not take the mouse and swallow the click.
+                b.MouseLeftButtonDown += (s, e) => e.Handled = true;
                 b.MouseLeftButtonUp += (s, e) => act();
                 return b;
             };
@@ -262,7 +264,7 @@ namespace Nanonium
             var name = Ui.Big("NANONIUM", 104);
             name.Margin = new Thickness(-4, 4, 0, -4);
             hero.Children.Add(name);
-            hero.Children.Add(Ui.Text("Real frames. No frame generation. Built for Radeon.", 16, new SolidColorBrush(Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF))));
+            hero.Children.Add(Ui.Text("Tuned on a real Radeon, measured run by run.", 16, new SolidColorBrush(Color.FromArgb(0xE0, 0xFF, 0xFF, 0xFF))));
             var playRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 28, 0, 0) };
             var play = Ui.PlayButton("PLAY", () => Play(false));
             play.Background = Ui.White;
@@ -273,7 +275,7 @@ namespace Nanonium
             {
                 state.ProfileLabel + " profile",
                 state.SeriesS ? "Series S" : "Series X",
-                "Pacing " + (state.Pacing == "Cap" ? "even" : state.Pacing.ToLowerInvariant()),
+                state.FrameGen == "2x" ? "Frame gen 2x" : "Pacing " + (state.Pacing == "Cap" ? "even" : state.Pacing.ToLowerInvariant()),
                 "Shaders " + (cache[0].StartsWith("Ready") ? "ready" : "need a warm-up"),
             })
             {
@@ -370,6 +372,27 @@ namespace Nanonium
             paceText.Margin = new Thickness(0, 8, 0, 0);
             pace.Children.Add(paceText);
             right.Children.Add(Ui.Section("Frame pacing", pace));
+            right.Children.Add(Ui.Gap(16));
+
+            var smooth = new StackPanel();
+            smooth.Children.Add(Ui.Row("Frame generation", "FSR makes one picture between each two: about 45 becomes about 90 on screen, inside FreeSync's range. The smoothest motion, for a little input lag. Pacing is left to FSR while it is on. F10 also switches it in game.",
+                Ui.Segments(new[] { "Off", "2x" }, state.FrameGen, v => { state.FrameGen = v; state.Save(); Refresh(); })));
+            smooth.Children.Add(Ui.Line(4, 4));
+            var blur = settings.Find("motion_blur");
+            bool blurOn = blur != null && blur.Value == "on";
+            smooth.Children.Add(Ui.Row("Motion blur", "The game's own blur, made for 30 to 60 fps on console: pans look less steppy at 40 to 45 fps. Measured: no fps cost.",
+                blur == null ? (UIElement)Ui.Pill("starts after first play", Ui.Faint) : Ui.Toggle(blurOn, on =>
+                {
+                    blur.Value = on ? "on" : "off";
+                    if (SaveSettings()) Refresh();
+                })));
+            smooth.Children.Add(Ui.Line(4, 4));
+            smooth.Children.Add(Ui.Row("Busy-scene governor", "Full detail while you hold 45 fps; only when a street gets heavy does it draw distant objects nearer in, then back; if a street is still too heavy it also trims grass and small clutter. Downtown: up to +8% fps with the same picture up close. Needs Nanonium 1.1 or newer.",
+                Ui.Toggle(state.Governor, on => { state.Governor = on; state.Save(); })));
+            smooth.Children.Add(Ui.Line(4, 4));
+            smooth.Children.Add(Ui.Row("Record diagnostics", "Adds where you are every 5 s and the graphics card's time per pass to the session log, so a slow spot can be found and tested again.",
+                Ui.Toggle(state.Diagnostics, on => { state.Diagnostics = on; state.Save(); })));
+            right.Children.Add(Ui.Section("Smoothness", smooth, "Measure the result on the Performance page: Capture 60 s while you play."));
             right.Children.Add(Ui.Gap(16));
 
             var mode = new StackPanel();
@@ -813,9 +836,63 @@ namespace Nanonium
         // ---------------------------------------------------------------- Performance
         int benchRuns = 3;
 
+        Process capture;
+        string captureCsv;
+
+        void StartCapture()
+        {
+            if (capture != null && !capture.HasExited) { Say("A capture is already recording.", true); return; }
+            string pm = Capture.FindPresentMon(install);
+            if (pm == null) { Say("PresentMon not found: put PresentMon-x64.exe in %USERPROFILE%\\Tools\\PresentMon or the install's tools folder.", true); return; }
+            string game = Capture.RunningGame();
+            if (game == null) { Say("Start the game first: the capture records the running game.", true); return; }
+            try
+            {
+                capture = Capture.Start(install, pm, game, out captureCsv);
+                capture.EnableRaisingEvents = true;
+                capture.Exited += (o, e) => Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    var r = File.Exists(captureCsv) ? Capture.Summarise(captureCsv) : null;
+                    if (r == null) Say("The capture ended without frames. Was the game in front and running?", true);
+                    else Say("Capture done: " + r.Verdict.ToLowerInvariant() + ", " + F(r.ShownFps) + " fps shown, 1% low " + F(r.Low1) + ".", false);
+                    Refresh();
+                }));
+                Say("Recording 60 s of what reaches the screen. Keep playing; the result shows on the Performance page.", false);
+            }
+            catch (Exception e) { Say("Could not start PresentMon: " + e.Message, true); }
+        }
+
         UIElement PerformancePage()
         {
             var s = new StackPanel();
+            var cap = new StackPanel();
+            cap.Children.Add(Ui.Text("Records 60 seconds of the running game with PresentMon: when each frame actually reached the screen. That, not the fps number, is what smoothness is. Start it from here while you play (alt-tab out, press, go back in).", 12.5, Ui.Soft));
+            cap.Children.Add(Ui.Gap(10));
+            bool recording = capture != null && !capture.HasExited;
+            cap.Children.Add(recording ? (UIElement)Ui.Pill("recording…", Ui.Good) : Ui.Button("Capture 60 s", StartCapture, Ui.Kind.Primary, "\uE7C8"));
+            var caps = Capture.Recent(install, 8);
+            if (caps.Count > 0)
+            {
+                cap.Children.Add(Ui.Gap(10));
+                foreach (var c in caps)
+                {
+                    var g = new Grid { Margin = new Thickness(0, 5, 0, 5), ToolTip = c.Mode + " · " + c.Frames + " frames · " + System.IO.Path.GetFileName(c.File) };
+                    foreach (var w in new[] { 130.0, 110, 0, 90, 90, 110 }) g.ColumnDefinitions.Add(new ColumnDefinition { Width = w == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(w) });
+                    var cells = new UIElement[]
+                    {
+                        Ui.Text(When(c.When), 12.5, Ui.Faint),
+                        Ui.Text(c.Verdict, 13, c.Verdict == "Smooth" ? Ui.Good : c.Verdict == "Uneven" ? Ui.Bad : Ui.White, true),
+                        Ui.Text(F(c.ShownFps) + " fps shown", 13.5, Ui.White, true),
+                        Ui.Text("1% " + F(c.Low1), 12.5, Ui.Soft),
+                        Ui.Text("0.1% " + F(c.Low01), 12.5, Ui.Soft),
+                        Ui.Text("jumps " + c.JumpMs.ToString("0.0", CultureInfo.InvariantCulture) + " ms", 12.5, Ui.Soft),
+                    };
+                    for (int k = 0; k < cells.Length; k++) { Grid.SetColumn(cells[k], k); g.Children.Add(cells[k]); }
+                    cap.Children.Add(g);
+                }
+            }
+            s.Children.Add(Ui.Section("What reaches your screen", cap, "Smooth: frames within about a millisecond of each other. Around 90 fps shown means frame generation is on."));
+            s.Children.Add(Ui.Gap(16));
             var b = new StackPanel();
             b.Children.Add(Ui.Text("Starts the game with the current profile, loads your save at a fixed spot with the clock and weather frozen, walks forward and turns the camera on a script, records 35 seconds, closes the game, and repeats. Hands off the keyboard and pad while it runs; each run takes about a minute and a half once the cache is warm.", 12.5, Ui.Soft));
             b.Children.Add(Ui.Gap(12));

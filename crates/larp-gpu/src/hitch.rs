@@ -55,9 +55,14 @@ pub(crate) enum K {
     GuardHandlerUs,
     MipReadAllocs,
     MipReadAllocUs,
+    /// Nanonium 7.5: textures placed in heaps (`crate::texheap::texture`), the microseconds placing them, and the
+    /// longest single placement.
+    Placed,
+    PlacedUs,
+    PlacedMostUs,
 }
 
-const OURS: usize = K::MipReadAllocUs as usize + 1;
+const OURS: usize = K::PlacedMostUs as usize + 1;
 static COUNT: [AtomicU64; OURS] = [const { AtomicU64::new(0) }; OURS];
 
 /// What each column is called in the line: ours ([`K`]), then the ones read
@@ -79,6 +84,9 @@ const NAMES: [&str; COLUMNS] = [
     "µs in guard faults",
     "transient mip buffers allocated",
     "µs allocating and zeroing transient mip buffers",
+    "textures placed in heaps",
+    "µs placing them",
+    "µs the longest placement",
     // (Read from elsewhere.)
     "pipelines made or loaded",
     "pipelines made on title threads",
@@ -93,6 +101,12 @@ const COLUMNS: usize = OURS + 6;
 #[inline]
 pub(crate) fn add(k: K, n: u64) {
     COUNT[k as usize].fetch_add(n, Relaxed);
+}
+
+/// Raises counter `k` to `n` if it is higher (a frame's most).
+#[inline]
+pub(crate) fn most(k: K, n: u64) {
+    COUNT[k as usize].fetch_max(n, Relaxed);
 }
 
 /// Adds one to `count` and the microseconds until it is dropped to `us`.
@@ -333,8 +347,12 @@ pub(crate) fn frame(us: u32) {
         over: 0,
     });
     // (Private bytes and the working set may fall: a fall is a change of 0.)
-    let values: [u64; COLUMNS] = std::array::from_fn(|i| now[i].saturating_sub(state.last[i]));
+    let mut values: [u64; COLUMNS] = std::array::from_fn(|i| now[i].saturating_sub(state.last[i]));
     state.last = now;
+    // A frame's most, not a sum: taken as it stands and started again.
+    let m = K::PlacedMostUs as usize;
+    values[m] = COUNT[m].swap(0, Relaxed);
+    state.last[m] = 0;
     let frames = state.ring.len();
     if ms >= at && frames >= LEAST {
         state.over += 1;

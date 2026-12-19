@@ -2018,6 +2018,37 @@ extern "system" fn readback_dest(item: *mut u8) -> u64 {
         // plain layout: swizzle mode (byte 8) 0 and flags byte 0xC without
         // 0x10, which would force a tiled mode (`tex_desc_to_d3d_desc`).
         let resource = texture.add(0x20).cast::<usize>().read_unaligned();
+        // Nanonium 7.5: every readback item said (first 60), with why its texture counts as the card's or the
+        // title's: the phone camera's photo came out black, and its item takes one path or the other here.
+        {
+            static SAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            // Each distinct kind of item said once (size, format, kind, which path): the photo shows up as a
+            // kind first seen when it is taken. (7.5 logged only resource objects and the mission photo never
+            // appeared, so it may take the title-memory path.)
+            static SEEN: std::sync::Mutex<Vec<(u16, u16, u32, u8, bool)>> = std::sync::Mutex::new(Vec::new());
+            let key = (
+                item.add(8).cast::<u16>().read_unaligned(),
+                item.add(0xA).cast::<u16>().read_unaligned(),
+                format,
+                item.add(0x48).read(),
+                larp_hle::copyback::buffers::is_resource_object(resource),
+            );
+            let new = {
+                let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+                !seen.contains(&key) && seen.len() < 2000 && { seen.push(key); true }
+            };
+            if new && SAID.fetch_add(1, std::sync::atomic::Ordering::Relaxed) < 2000 {
+                tracing::info!(
+                    "readback item: {}x{} format {:#x} kind {}: {} ({})",
+                    item.add(8).cast::<u16>().read_unaligned(),
+                    item.add(0xA).cast::<u16>().read_unaligned(),
+                    format,
+                    item.add(0x48).read(),
+                    if crate::copyback::card_written(resource) { "the card's, read from a block of ours" } else { "the title's memory" },
+                    larp_hle::copyback::buffers::card_written_why(resource)
+                );
+            }
+        }
         if crate::copyback::card_written(resource) {
             let mut block = [0u64; 4];
             let b = block.as_mut_ptr().cast::<u8>();

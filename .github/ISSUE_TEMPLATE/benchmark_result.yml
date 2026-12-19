@@ -5,7 +5,7 @@ labels: ["benchmark"]
 body:
   - type: markdown
     attributes:
-      value: Run Launcher > Benchmark > 3 runs with your usual setup, then fill this in. Every card helps.
+      value: Run Launcher > Benchmark > 3 runs with your usual setup, then fill this in. Every card helps. Nanonium never asks anyone to paste commands into PowerShell, Command Prompt or Win+R. Fixes only come as releases. Report any comment that asks you to.
   - type: input
     id: gpu
     attributes: { label: GPU, placeholder: "RX 6800 XT 16 GB" }
