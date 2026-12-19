@@ -11,7 +11,7 @@ Measurements are from the reference PC in the [README](README.md#the-numbers): R
 - Hitch lines name textures placed per frame, the time placing them and the longest placement. A log line per new kind of readback item.
 
 **Changed**
-- Shader translator: the legacy multiply's exact path tests `min(|a|,|b|) == 0`. Benchmark spot: 1% low 37.7 to 38.7, worst frame 29.8 to 34.3 ms.
+- Shader translator: the legacy multiply's exact path tests `min(|a|,|b|) == 0`. Benchmark spot: 1% low 37.7 to 38.7, slowest moment 29.8 to 34.3 fps.
 - Deeper pre-cleared memory stock for texture reads (128 KiB and up, 192 MiB).
 
 **Tested and left off**

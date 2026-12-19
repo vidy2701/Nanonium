@@ -58,7 +58,7 @@ Rig: Ryzen 7 7800X3D, Radeon RX 7800 XT 16 GB, 32 GB DDR5-6000, Windows 11 25H2 
 ## New in 1.1
 
 - **Busy-scene governor** (launcher: Tuning, Smoothness; off until you switch it on). Full detail while your frames hold 45 fps. When a street gets too heavy, it draws distant objects a little nearer in, a step at a time, then brings them back. In the busiest downtown street I could find (3 runs each, paced at 45): **41.1 to 43.3 fps, 1% lows 34.1 to 36.6, frame-to-frame jumps 1.34 to 0.84 ms**. Screenshots of that street at full and reduced distance look the same up close. It aims at 45 fps, so switch it on only if your card holds about 45 in most places.
-- **Shader translator fix** for a multiply the game's compute shaders use a lot: fewer instructions in the two heaviest shaders. At the benchmark spot the 1% low went 37.7 to 38.7 and the worst frame 29.8 to 34.3 ms.
+- **Shader translator fix** for a multiply the game's compute shaders use a lot: fewer instructions in the two heaviest shaders. At the benchmark spot the 1% low went 37.7 to 38.7 and the slowest moment 29.8 to 34.3 fps.
 - **Black phone photos** taken for missions: a fix ported from Thanos larp 6.2, which copies the photo only once the game has finished drawing it. Not yet confirmed in game on my PC; tell me in an issue if a mission photo still comes out black. Photos already saved black stay black.
 - **Launcher 1.1**: frame generation and motion blur switches, a 60-second "what reaches your screen" capture (needs PresentMon), and the save copies, file repair and verified updates from launcher 1.0.
 - Better hitch logs: each long frame now says how many textures were created in it and how long that took.
